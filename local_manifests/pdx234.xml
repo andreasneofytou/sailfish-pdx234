@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Xperia 1 V (pdx234) repositories on top of mer-hybris/android hybris-23.2.
+     Copy to $ANDROID_ROOT/.repo/local_manifests/ before repo sync.
+     Paths follow LineageOS lineage.dependencies for pdx234 and sm8550-common. -->
+<manifest>
+  <remote name="muppets" fetch="https://github.com/TheMuppets" />
+
+  <project path="device/sony/pdx234" name="LineageOS/android_device_sony_pdx234" revision="lineage-23.2" />
+  <project path="device/sony/sm8550-common" name="LineageOS/android_device_sony_sm8550-common" revision="lineage-23.2" />
+  <project path="hardware/sony" name="LineageOS/android_hardware_sony" revision="lineage-23.2" />
+  <project path="kernel/sony/sm8550" name="LineageOS/android_kernel_sony_sm8550" revision="lineage-23.2" />
+  <project path="kernel/sony/sm8550-devicetrees" name="LineageOS/android_kernel_sony_sm8550-devicetrees" revision="lineage-23.2" />
+  <project path="kernel/sony/sm8550-modules" name="LineageOS/android_kernel_sony_sm8550-modules" revision="lineage-23.2" />
+
+  <project path="vendor/sony/pdx234" name="proprietary_vendor_sony_pdx234" remote="muppets" revision="lineage-23.2" />
+  <project path="vendor/sony/sm8550-common" name="proprietary_vendor_sony_sm8550-common" remote="muppets" revision="lineage-23.2" />
+</manifest>
