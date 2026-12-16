@@ -29,7 +29,10 @@ steps=("$@")
 run_step() {
     case "$1" in
     tools)
-        sudo zypper --non-interactive in android-tools-hadk kmod createrepo_c
+        # Exit code 106 only means a repository could not be refreshed (adaptation0 stays
+        # empty until build_packages.sh fills the local repo); the rpm -q check decides.
+        sudo zypper --non-interactive in android-tools-hadk kmod createrepo_c || [ $? -eq 106 ]
+        rpm -q android-tools-hadk kmod createrepo_c
         ;;
     targets)
         if sdk-assistant list | grep -q "$TOOLING\$"; then
