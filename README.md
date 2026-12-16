@@ -106,3 +106,10 @@ git submodule update --init --recursive
 - Open: usb-moded's `developer_mode-android` profile drives the legacy `android_usb` sysfs, which GKI
   does not have, so USB drops once usb-moded starts. `scripts/catch-debug.sh` masks usb-moded during
   the init-debug telnet window (port 2323) and turns on a persistent journal.
+- Android 10+ layout: the droid mounts (`system`, `vendor`, `odm`, `vendor_dlkm`, `system_ext`,
+  `product`, `system_dlkm`) live in `super`. `droid-configs` now ships `dynparts-setup.py` and
+  `droid-dynparts.service`, which map the active slot's partitions to `/dev/mapper/dynpart-*`, plus
+  mount drop-ins pointing at them (tested by hand on the phone).
+- `super` slot B still holds LineageOS 24 (staged OTA). Sailfish needs the hybris tree's own
+  `system`, `vendor`, `system_ext` and `product` images there (official Xperia guides: `make
+  systemimage vendorimage`). Build started 2026-12-16 14:50, about 116k steps.
