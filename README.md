@@ -51,7 +51,10 @@ Outside this repo:
     copied logs into unused space of `boot_b` at 64 MiB, read back from LineageOS with `dd`.
 - [ ] Userdata: LineageOS uses metadata encryption on `userdata` (sda96), so hybris-boot cannot mount
   it. Installing Sailfish there means formatting it, which wipes LineageOS's data. Decision pending.
-- [ ] droid-hal packages, droid-configs, rootfs image
+- [x] Packaging in the Platform SDK (2026-12-16): `scripts/sdk-build.sh` (run with `sfossdk bash`).
+  Packaging repos are local git repos in `~/hadk/rpm`, `~/hadk/hybris/droid-configs` and
+  `~/hadk/hybris/droid-hal-version-pdx234`. Fixes needed: `droid_target_aarch64`, C++17 for the
+  sparse image tools (`patches/dhd`), straggler files, droid-config replacing `ofono-configs-binder`.
 - [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
 
 ## Notes
