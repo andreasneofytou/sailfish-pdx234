@@ -1,0 +1,72 @@
+#!/bin/bash
+# Runs INSIDE the Sailfish Platform SDK. Start it from a host terminal with:
+#   sfossdk bash ~/Projects/sailfish-pdx234/scripts/sdk-build.sh [steps...]
+# (sfossdk asks for the host sudo password once; inside the SDK sudo needs none.)
+#
+# Steps, in order, default all of them:
+#   tools     install android-tools-hadk, kmod, createrepo_c
+#   targets   create the 5.1.0.11 tooling and the sony-pdx234-aarch64 target
+#   droid-hal build_packages.sh --droid-hal
+#   configs   build_packages.sh --configs
+#   mw        build_packages.sh --mw
+#   gg        build_packages.sh --gg
+#   version   build_packages.sh --version
+#
+# Each run logs to ~/hadk-logs/sdk-<step>.log; the run stops at the first failing step.
+set -euo pipefail
+
+source ~/.hadk.env
+RELEASE=5.1.0.11
+TOOLING=SailfishOS-$RELEASE
+TARGET=$VENDOR-$DEVICE-$PORT_ARCH
+DL=$HOME/hadk-downloads
+LOGS=$HOME/hadk-logs
+mkdir -p "$LOGS"
+
+steps=("$@")
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw gg version)
+
+run_step() {
+    case "$1" in
+    tools)
+        sudo zypper --non-interactive in android-tools-hadk kmod createrepo_c
+        ;;
+    targets)
+        if sdk-assistant list | grep -q "$TOOLING\$"; then
+            echo "tooling $TOOLING already installed"
+        else
+            sdk-assistant -y create "$TOOLING" "$DL/Sailfish_OS-$RELEASE-Sailfish_SDK_Tooling-i486.tar.7z"
+        fi
+        if sdk-assistant list | grep -q "$TARGET\$"; then
+            echo "target $TARGET already installed"
+        else
+            sdk-assistant -y create "$TARGET" "$DL/Sailfish_OS-$RELEASE-Sailfish_SDK_Target-aarch64.tar.7z"
+        fi
+        sdk-assistant list
+        # Cross-compile check from the HADK guide
+        tmp=$(mktemp -d)
+        printf '#include <stdio.h>\nint main(void){puts("Hello, world!");return 0;}\n' > "$tmp/main.c"
+        (cd "$tmp" && mb2 -t "$TARGET" build-shell gcc main.c -o test && file test)
+        rm -rf "$tmp"
+        ;;
+    droid-hal|configs|mw|gg|version)
+        cd "$ANDROID_ROOT"
+        rpm/dhd/helpers/build_packages.sh --"$1"
+        ;;
+    *)
+        echo "unknown step: $1" >&2
+        exit 2
+        ;;
+    esac
+}
+
+for s in "${steps[@]}"; do
+    echo "=== $(date +%T) step $s, log $LOGS/sdk-$s.log"
+    if ! (run_step "$s") > "$LOGS/sdk-$s.log" 2>&1; then
+        echo "=== step $s FAILED, last lines of $LOGS/sdk-$s.log:"
+        tail -25 "$LOGS/sdk-$s.log"
+        exit 1
+    fi
+    echo "=== $(date +%T) step $s done"
+done
+echo "=== all steps done"
