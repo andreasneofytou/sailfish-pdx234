@@ -13,6 +13,10 @@ UBU_TARBALL=ubuntu-focal-20210531-android-rootfs.tar.bz2
 mkdir -p "$DL"
 cd "$DL"
 
+# Two concurrent downloads appending to the same .part file corrupt it.
+exec 9>"$DL/.lock"
+flock -n 9 || { echo "Another download into $DL is running; wait for it to finish." >&2; exit 1; }
+
 # Downloads go to a .part file that resumes after a dropped connection; only a
 # complete, intact archive is renamed into place.
 fetch() {
