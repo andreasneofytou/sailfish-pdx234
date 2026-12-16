@@ -1,0 +1,423 @@
+From e597d777df798596f94861e81d8f29ab0c2d3933 Mon Sep 17 00:00:00 2001
+From: Matti Lehtimaki <matti.lehtimaki@gmail.com>
+Date: Thu, 28 May 2026 02:12:12 +0300
+Subject: [PATCH] [droidmedia] Add support for Android 16 QPR2
+
+Change-Id: I3d637b00e61291866ba788895eeb7abc29c3a7a1
+---
+ Android.mk                                |  34 +++++
+ droidmediacamera.cpp                      |  13 +-
+ services/audiopolicy/audiopolicy_16_0_0.h |  46 +++++-
+ services/services_16_0_0.h                | 172 ++++++++++++++++++++++
+ 4 files changed, 263 insertions(+), 2 deletions(-)
+
+diff --git a/Android.mk b/Android.mk
+index 8444e3d..3f6a1ea 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -44,6 +44,12 @@ $(warning *** ANDROID_MICRO undefined. Assuming 0)
+ ANDROID_MICRO = 0
+ endif
+ 
++ifeq ($(shell test $(ANDROID_MAJOR) -eq 16 && echo true),true)
++ifeq ($(shell grep -q CameraCompatibilityInfo frameworks/av/camera/include/camera/Camera.h && echo true),true)
++LEGACY_ANDROID_REVISION_PARAM := -DLEGACY_ANDROID_16_REVISION=4
++endif
++endif
++
+ ifeq ($(shell test $(ANDROID_MAJOR) -le 11 && echo true),true)
+ ifneq (,$(wildcard frameworks/av/media/mediaserver/Android.mk))
+ DROIDMEDIA_32 := $(shell cat frameworks/av/media/mediaserver/Android.mk |grep "LOCAL_32_BIT_ONLY[[:space:]]*:=[[:space:]]*" |grep -o "true\|1\|false\|0")
+@@ -121,6 +127,12 @@ ifeq ($(shell test $(ANDROID_MAJOR) -ge 15 && echo true),true)
+ LOCAL_SHARED_LIBRARIES += framework-permission-aidl-cpp
+ endif
+ 
++ifeq ($(shell test $(ANDROID_MAJOR) -ge 16 && echo true),true)
++ifeq ($(shell grep -q CameraCompatibilityInfo frameworks/av/camera/include/camera/Camera.h && echo true),true)
++LOCAL_SHARED_LIBRARIES += libcameracompatbilityinfo
++endif
++endif
++
+ LOCAL_CPPFLAGS=-DANDROID_MAJOR=$(ANDROID_MAJOR) -DANDROID_MINOR=$(ANDROID_MINOR) -DANDROID_MICRO=$(ANDROID_MICRO) $(FORCE_HAL_PARAM) $(LEGACY_ANDROID_REVISION_PARAM) -Wno-unused-parameter
+ LOCAL_MODULE_TAGS := optional
+ LOCAL_MODULE := libdroidmedia
+@@ -356,6 +368,14 @@ ifeq ($(shell test $(ANDROID_MAJOR) -ge 16 && echo true),true)
+ LOCAL_SHARED_LIBRARIES += libtinyxml2
+ endif
+ 
++ifeq ($(shell test $(ANDROID_MAJOR) -eq 16 && echo true),true)
++ifeq ($(shell grep -q CameraCompatibilityInfo frameworks/av/camera/include/camera/Camera.h && echo true),true)
++LOCAL_SHARED_LIBRARIES += process_info_service_aidl-cpp \
++                          libcameracompatbilityinfo
++LOCAL_AIDL_INCLUDES += frameworks/base/core/java
++endif
++endif
++
+ LOCAL_MODULE_TAGS := optional
+ LOCAL_CPPFLAGS=-DANDROID_MAJOR=$(ANDROID_MAJOR) -DANDROID_MINOR=$(ANDROID_MINOR) -DANDROID_MICRO=$(ANDROID_MICRO) $(LEGACY_ANDROID_REVISION_PARAM) -Wno-unused-parameter
+ ifeq ($(MINIMEDIA_SENSORSERVER_DISABLE),1)
+@@ -428,6 +448,13 @@ LOCAL_SHARED_LIBRARIES += android.frameworks.stats-V2-ndk \
+                           android.frameworks.sensorservice-V1-ndk
+ endif
+ 
++ifeq ($(shell test $(ANDROID_MAJOR) -eq 16 && echo true),true)
++ifeq ($(shell grep -q CameraCompatibilityInfo frameworks/av/camera/include/camera/Camera.h && echo true),true)
++LOCAL_SHARED_LIBRARIES += process_info_service_aidl-cpp
++LOCAL_AIDL_INCLUDES += frameworks/base/core/java
++endif
++endif
++
+ LOCAL_MODULE_TAGS := optional
+ LOCAL_CPPFLAGS := -DANDROID_MAJOR=$(ANDROID_MAJOR) -DANDROID_MINOR=$(ANDROID_MINOR) -DANDROID_MICRO=$(ANDROID_MICRO) $(LEGACY_ANDROID_REVISION_PARAM) -Wno-unused-parameter
+ ifneq ($(CM_BUILD),)
+@@ -522,5 +549,12 @@ LOCAL_SHARED_LIBRARIES += android.frameworks.stats-V2-ndk \
+                           android.frameworks.sensorservice-V1-ndk
+ endif
+ 
++ifeq ($(shell test $(ANDROID_MAJOR) -ge 16 && echo true),true)
++ifeq ($(shell grep -q CameraCompatibilityInfo frameworks/av/camera/include/camera/Camera.h && echo true),true)
++LOCAL_SHARED_LIBRARIES += process_info_service_aidl-cpp
++LOCAL_AIDL_INCLUDES += frameworks/base/core/java
++endif
++endif
++
+ LOCAL_MODULE := libminisf
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/droidmediacamera.cpp b/droidmediacamera.cpp
+index e2124a4..658bb36 100644
+--- a/droidmediacamera.cpp
++++ b/droidmediacamera.cpp
+@@ -50,6 +50,10 @@
+ #include <android/content/AttributionSourceState.h>
+ #endif
+ 
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++#include <android/content/res/CameraCompatibilityInfo.h>
++#endif
++
+ #undef LOG_TAG
+ #define LOG_TAG "DroidMediaCamera"
+ 
+@@ -341,9 +345,12 @@ bool droid_media_camera_get_info(DroidMediaCameraInfo *info, int camera_number)
+ #endif
+ 
+     if (android::Camera::getCameraInfo(camera_number,
+-#if ANDROID_MAJOR >= 13 && (!defined(LEGACY_ANDROID_13_REVISION) || LEGACY_ANDROID_13_REVISION >= 32)
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++                                       android::CameraCompatibilityInfo(),
++#elif ANDROID_MAJOR >= 13 && (!defined(LEGACY_ANDROID_13_REVISION) || LEGACY_ANDROID_13_REVISION >= 32)
+                                        false/*overrideToPortrait*/,
+ #endif
++
+ #if ANDROID_MAJOR >= 15
+                                        clientAttribution,
+                                        0,
+@@ -522,7 +529,11 @@ DroidMediaCamera *droid_media_camera_connect(int camera_number)
+ 
+     cam->m_camera = android::Camera::connect(camera_number
+ 					     , __ANDROID_API_FUTURE__
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++					     , android::CameraCompatibilityInfo()
++#else
+ 					     , false
++#endif
+ 					     , false
+ 					     , clientAttribution
+ 					     , 0
+diff --git a/services/audiopolicy/audiopolicy_16_0_0.h b/services/audiopolicy/audiopolicy_16_0_0.h
+index 3b65ac7..f22b9a8 100644
+--- a/services/audiopolicy/audiopolicy_16_0_0.h
++++ b/services/audiopolicy/audiopolicy_16_0_0.h
+@@ -103,15 +103,27 @@ public:
+                                       media::GetOutputForAttrResponse *output) override {
+         return ::binder::Status::ok();
+     }
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    ::binder::Status startOutput(int32_t portId,
++                                 media::StartOutputResponse* _aidl_return) override {
++        return ::binder::Status::ok();
++    }
++#else
+     ::binder::Status startOutput(int32_t portId) override {
+         return ::binder::Status::ok();
+     }
++#endif
+     ::binder::Status stopOutput(int32_t portId) override {
+         return ::binder::Status::ok();
+     }
+     ::binder::Status releaseOutput(int32_t portId) override {
+         return ::binder::Status::ok();
+     }
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    ::binder::Status forceReleaseDirectOutput(int32_t outputId) override {
++        return ::binder::Status::ok();
++    }
++#endif
+     ::binder::Status getInputForAttr(const media::audio::common::AudioAttributes &,
+                                      int32_t ,
+                                      int32_t,
+@@ -173,7 +185,29 @@ public:
+                                                     int32_t *index) override {
+         return ::binder::Status::ok();
+     }
+-
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    ::binder::Status getMaxVolumeIndexForGroup(int32_t groupId, int32_t* _aidl_return) override {
++        return ::binder::Status::ok();
++    }
++    ::binder::Status setMaxVolumeIndexForGroup(int32_t groupId, int32_t index) override {
++        return ::binder::Status::ok();
++    }
++    ::binder::Status getMinVolumeIndexForGroup(int32_t groupId, int32_t* _aidl_return) override {
++        return ::binder::Status::ok();
++    }
++    ::binder::Status setMinVolumeIndexForGroup(int32_t groupId, int32_t index) override {
++        return ::binder::Status::ok();
++    }
++    ::binder::Status setVolumeIndexForGroup(int32_t groupId,
++            const media::audio::common::AudioDeviceDescription& device, int32_t index, bool muted) override {
++        return ::binder::Status::ok();
++    }
++    ::binder::Status getVolumeIndexForGroup(int32_t groupId,
++                                            const media::audio::common::AudioDeviceDescription& device,
++                                            int32_t* _aidl_return) override {
++        return ::binder::Status::ok();
++    }
++#endif
+     ::binder::Status getStrategyForStream(media::audio::common::AudioStreamType stream,
+                                           int32_t *strategy) override {
+         *strategy = PRODUCT_STRATEGY_NONE;
+@@ -403,6 +437,16 @@ public:
+     ::binder::Status isHotwordStreamSupported(bool lookbackAudio, bool* _aidl_return) override {
+         return ::binder::Status::ok();
+     }
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    ::binder::Status getStreamTypeForAttributes(const media::audio::common::AudioAttributes& attributesAidl,
++                                                media::audio::common::AudioStreamType* _aidl_return) {
++        return ::binder::Status::ok();
++    }
++    ::binder::Status getAttributesForStreamType(media::audio::common::AudioStreamType stream,
++                                                media::audio::common::AudioAttributes* attributes) override {
++        return ::binder::Status::ok();
++    }
++#endif
+     ::binder::Status listAudioProductStrategies(
+             std::vector<media::AudioProductStrategy>* _aidl_return) override {
+         return ::binder::Status::ok();
+diff --git a/services/services_16_0_0.h b/services/services_16_0_0.h
+index eb8cf7a..870915b 100644
+--- a/services/services_16_0_0.h
++++ b/services/services_16_0_0.h
+@@ -223,9 +223,15 @@ public:
+         return BAD_VALUE;
+     }
+ */
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    status_t setTransactionState(TransactionState&&, const sp<IBinder>&) {
++        return BAD_VALUE;
++    }
++#else
+     status_t setTransactionState(TransactionState&&) {
+         return BAD_VALUE;
+     }
++#endif
+ 
+     void bootFinished() {
+         // Nothing
+@@ -477,6 +483,136 @@ public:
+     }
+ };
+ 
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++#include <android/os/BnProcessInfoService.h>
++
++class BnProcessInfoService : public BnInterface<os::IProcessInfoService> {
++public:
++    virtual status_t    onTransact( uint32_t code,
++                                    const Parcel& data,
++                                    Parcel* reply,
++                                    uint32_t flags = 0);
++};
++
++::android::status_t BnProcessInfoService::onTransact(uint32_t _aidl_code, const ::android::Parcel& _aidl_data, ::android::Parcel* _aidl_reply, uint32_t _aidl_flags) {
++  ::android::status_t _aidl_ret_status = ::android::OK;
++  switch (_aidl_code) {
++  case os::BnProcessInfoService::TRANSACTION_getProcessStatesFromPids:
++  {
++    ::std::vector<int32_t> in_pids;
++    ::std::vector<int32_t> out_states;
++    if (!(_aidl_data.checkInterface(this))) {
++      _aidl_ret_status = ::android::BAD_TYPE;
++      break;
++    }
++    ::android::binder::ScopedTrace _aidl_trace(ATRACE_TAG_AIDL, "AIDL::cpp::IProcessInfoService::getProcessStatesFromPids::cppServer");
++    _aidl_ret_status = _aidl_data.readInt32Vector(&in_pids);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    _aidl_ret_status = _aidl_data.resizeOutVector(&out_states);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    if (auto st = _aidl_data.enforceNoDataAvail(); !st.isOk()) {
++      _aidl_ret_status = st.writeToParcel(_aidl_reply);
++      break;
++    }
++    ::android::binder::Status _aidl_status(getProcessStatesFromPids(in_pids, &out_states));
++    _aidl_ret_status = _aidl_status.writeToParcel(_aidl_reply);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    if (!_aidl_status.isOk()) {
++      break;
++    }
++    _aidl_ret_status = _aidl_reply->writeInt32Vector(out_states);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++  }
++  break;
++  case os::BnProcessInfoService::TRANSACTION_getProcessStatesAndOomScoresFromPids:
++  {
++    ::std::vector<int32_t> in_pids;
++    ::std::vector<int32_t> out_states;
++    ::std::vector<int32_t> out_scores;
++    if (!(_aidl_data.checkInterface(this))) {
++      _aidl_ret_status = ::android::BAD_TYPE;
++      break;
++    }
++    ::android::binder::ScopedTrace _aidl_trace(ATRACE_TAG_AIDL, "AIDL::cpp::IProcessInfoService::getProcessStatesAndOomScoresFromPids::cppServer");
++    _aidl_ret_status = _aidl_data.readInt32Vector(&in_pids);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    _aidl_ret_status = _aidl_data.resizeOutVector(&out_states);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    _aidl_ret_status = _aidl_data.resizeOutVector(&out_scores);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    if (auto st = _aidl_data.enforceNoDataAvail(); !st.isOk()) {
++      _aidl_ret_status = st.writeToParcel(_aidl_reply);
++      break;
++    }
++    ::android::binder::Status _aidl_status(getProcessStatesAndOomScoresFromPids(in_pids, &out_states, &out_scores));
++    _aidl_ret_status = _aidl_status.writeToParcel(_aidl_reply);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    if (!_aidl_status.isOk()) {
++      break;
++    }
++    _aidl_ret_status = _aidl_reply->writeInt32Vector(out_states);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++    _aidl_ret_status = _aidl_reply->writeInt32Vector(out_scores);
++    if (((_aidl_ret_status) != (::android::OK))) {
++      break;
++    }
++  }
++  break;
++  default:
++  {
++    _aidl_ret_status = ::android::BBinder::onTransact(_aidl_code, _aidl_data, _aidl_reply, _aidl_flags);
++  }
++  break;
++  }
++  if (_aidl_ret_status == ::android::UNEXPECTED_NULL) {
++    _aidl_ret_status = ::android::binder::Status::fromExceptionCode(::android::binder::Status::EX_NULL_POINTER).writeOverParcel(_aidl_reply);
++  }
++  return _aidl_ret_status;
++}
++
++class FakeProcessInfoService : public BinderService<FakeProcessInfoService>,
++                        public BnProcessInfoService
++{
++public:
++    static char const *getServiceName() {
++        return "processinfo";
++    }
++
++    ::android::binder::Status getProcessStatesFromPids(const ::std::vector<int32_t>& /*pids*/, ::std::vector<int32_t>* states) override {
++        for (unsigned int i=0; i< states->size(); i++)
++            states->at(i) = 0;
++        return ::android::binder::Status::ok();
++    }
++
++    ::android::binder::Status getProcessStatesAndOomScoresFromPids(const ::std::vector<int32_t>& /*pids*/, ::std::vector<int32_t>* states, ::std::vector<int32_t>* scores) override {
++        for (unsigned int i=0; i< states->size(); i++) {
++            states->at(i) = 0;
++            scores->at(i) = 0;
++        }
++        return ::android::binder::Status::ok();
++    }
++};
++
++#else
++
+ #include <processinfo/IProcessInfoService.h>
+ 
+ class BnProcessInfoService : public BnInterface<IProcessInfoService> {
+@@ -575,6 +711,7 @@ public:
+         return 0;
+     }
+ };
++#endif
+ 
+ #include <batterystats/IBatteryStats.h>
+ 
+@@ -782,6 +919,20 @@ public:
+                                            int32_t appPid) {
+         return BAD_VALUE;
+     };
++
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    virtual status_t registerProcessObserver(const sp<app::IProcessObserver>& observer) {
++        return BAD_VALUE;
++    };
++
++    virtual status_t unregisterProcessObserver(const sp<app::IProcessObserver>& observer) {
++        return BAD_VALUE;
++    };
++
++    virtual status_t getRunningAppProcesses(::std::vector<app::RunningAppProcessInfo>* output) {
++        return BAD_VALUE;
++    };
++#endif
+ };
+ 
+ #include <android/hardware/BnSensorPrivacyManager.h>
+@@ -1000,6 +1151,27 @@ public:
+         return binder::Status::ok();
+     }
+ 
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    binder::Status getPackageInfoWithSigningInfo(const String16& /*packageName*/,
++                                                 int userId,
++                                                 std::optional<content::pm::PackageInfoNative>* _aidl_return) override {
++        return binder::Status::ok();
++    }
++
++    binder::Status getPackageInfoWithSigningInfoForUid(int uid,
++                                                       std::optional<std::vector<std::optional<content::pm::PackageInfoNative>>>* _aidl_return) override {
++        return binder::Status::ok();
++    }
++
++    binder::Status checkPermission(const String16& /*permName*/,
++                                   const String16& /*packageName*/,
++                                   int userId,
++                                   int32_t* _aidl_return) override {
++        *_aidl_return = -1;
++        return binder::Status::ok();
++    }
++#endif
++
+     binder::Status getPackageUid(const ::std::string& packageName,
+                                  int64_t flags,
+                                  int32_t userId,
+-- 
+2.56.1
+

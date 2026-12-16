@@ -16,11 +16,13 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 ## Layout
 
 - `hadk.env`: HADK environment, copied to `~/.hadk.env`
-- `local_manifests/pdx234.xml`: device repos, copied to `$ANDROID_ROOT/.repo/local_manifests/`
+- `local_manifests/pdx234.xml`: device repos plus libhybris (compat layers), copied to `$ANDROID_ROOT/.repo/local_manifests/`
 - `scripts/install-platform-sdk.sh`: installs the Platform SDK and Ubuntu HABUILD chroots (needs sudo, run it in a real terminal)
 - `kernel/sailfish.config`: Sailfish kernel options on top of the LineageOS config
 - `scripts/apply-local-changes.sh`: copies our changes into `~/hadk` and applies `patches/`; rerun after every `repo sync`
+- `scripts/build-hal.sh`: builds hybris-hal and droidmedia on the host with `~/.hadk.env` loaded
 - `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
+- `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master
 - `partitions-pdx234.txt`: partition name to block device map read from the phone (2026-12-16)
 
 Outside this repo:
@@ -38,7 +40,7 @@ Outside this repo:
 - [x] Kernel config passes `hybris/mer-kernel-check`: 0 errors (`kernel/sailfish.config`)
 - [ ] Tools inside the Platform SDK (`android-tools-hadk kmod createrepo_c`)
 - [x] hybris-patches applied (`hybris-patches/apply-patches.sh --mb`, 72 patches)
-- [ ] `make hybris-hal droidmedia` (built on the Fedora host, not in HABUILD)
+- [x] `make hybris-hal droidmedia` (built on the Fedora host with `scripts/build-hal.sh`, 2026-12-16)
 - [ ] hybris-boot image reaches a telnet shell (tested with `fastboot boot`, nothing flashed)
 - [ ] droid-hal packages, droid-configs, rootfs image
 - [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
