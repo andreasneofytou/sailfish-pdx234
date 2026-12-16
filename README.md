@@ -35,7 +35,8 @@ Outside this repo:
 - [x] Platform SDK (Sailfish OS 5.1.0.11) and HABUILD installed in /srv/sailfishos
 - [x] Kernel config passes `hybris/mer-kernel-check`: 0 errors (`kernel/sailfish.config`)
 - [ ] Tools inside the Platform SDK (`android-tools-hadk kmod createrepo_c`)
-- [ ] `make hybris-hal droidmedia`
+- [x] hybris-patches applied (`hybris-patches/apply-patches.sh --mb`, 72 patches)
+- [ ] `make hybris-hal droidmedia` (built on the Fedora host, not in HABUILD)
 - [ ] hybris-boot image reaches a telnet shell (tested with `fastboot boot`, nothing flashed)
 - [ ] droid-hal packages, droid-configs, rootfs image
 - [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
@@ -45,3 +46,6 @@ Outside this repo:
 - `git-lfs` is not installed on the build host. LineageOS uses LFS only for a few prebuilts
   (WebView and similar) that the hybris HAL build does not need; install it if a build step complains.
 - Fedora runs SELinux; if `sdk-chroot` misbehaves, check `ausearch -m avc -ts recent` first.
+- Build memory: Soong's analysis step peaks around 26 GB RAM. On this 30 GB machine it needs the
+  32 GB swap file at `/var/swap/swapfile` (btrfs `mkswapfile`, priority 10, below zram). It is not in
+  fstab, so after a reboot: `sudo swapon --priority 10 /var/swap/swapfile`.
