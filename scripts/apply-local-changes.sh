@@ -11,3 +11,20 @@ BC="$ROOT/device/sony/pdx234/BoardConfig.mk"
 grep -q 'vendor/sony/sailfish.config' "$BC" || \
     sed -i 's#^TARGET_KERNEL_CONFIG += vendor/sony/pdx234.config$#&\nTARGET_KERNEL_CONFIG += vendor/sony/sailfish.config#' "$BC"
 grep -n 'TARGET_KERNEL_CONFIG' "$BC"
+
+# Patches to synced repos, kept as git commits so they survive until the next repo sync.
+for dir in "$HERE"/patches/*/; do
+    name="$(basename "$dir")"
+    case "$name" in
+        hybris-boot) repo_path="$ROOT/hybris/hybris-boot" ;;
+        *) echo "Unknown patch folder $name" >&2; exit 1 ;;
+    esac
+    for p in "$dir"*.patch; do
+        subject="$(sed -n 's/^Subject: \[PATCH\] //p' "$p")"
+        if git -C "$repo_path" log --format=%s | grep -qxF "$subject"; then
+            echo "already applied: $subject"
+        else
+            git -C "$repo_path" am "$p"
+        fi
+    done
+done

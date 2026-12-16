@@ -19,7 +19,9 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 - `local_manifests/pdx234.xml`: device repos, copied to `$ANDROID_ROOT/.repo/local_manifests/`
 - `scripts/install-platform-sdk.sh`: installs the Platform SDK and Ubuntu HABUILD chroots (needs sudo, run it in a real terminal)
 - `kernel/sailfish.config`: Sailfish kernel options on top of the LineageOS config
-- `scripts/apply-local-changes.sh`: copies our changes into `~/hadk`; rerun after every `repo sync`
+- `scripts/apply-local-changes.sh`: copies our changes into `~/hadk` and applies `patches/`; rerun after every `repo sync`
+- `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
+- `partitions-pdx234.txt`: partition name to block device map read from the phone (2026-12-16)
 
 Outside this repo:
 
