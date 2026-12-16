@@ -17,7 +17,9 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 
 - `hadk.env`: HADK environment, copied to `~/.hadk.env`
 - `local_manifests/pdx234.xml`: device repos, copied to `$ANDROID_ROOT/.repo/local_manifests/`
-- `scripts/install-platform-sdk.sh`: installs the Platform SDK and Ubuntu HABUILD chroots (needs sudo)
+- `scripts/install-platform-sdk.sh`: installs the Platform SDK and Ubuntu HABUILD chroots (needs sudo, run it in a real terminal)
+- `kernel/sailfish.config`: Sailfish kernel options on top of the LineageOS config
+- `scripts/apply-local-changes.sh`: copies our changes into `~/hadk`; rerun after every `repo sync`
 
 Outside this repo:
 
@@ -29,9 +31,10 @@ Outside this repo:
 
 - [x] Bootloader unlocked (phone currently runs LineageOS 24 nightly)
 - [x] Android source initialised (`repo init -b hybris-23.2 --depth=1`)
-- [ ] Android source synced
-- [ ] Platform SDK and HABUILD installed
-- [ ] Kernel config passes `hybris/mer-kernel-check`
+- [x] Android source synced (118 GB, 2026-12-16)
+- [x] Platform SDK (Sailfish OS 5.1.0.11) and HABUILD installed in /srv/sailfishos
+- [x] Kernel config passes `hybris/mer-kernel-check`: 0 errors (`kernel/sailfish.config`)
+- [ ] Tools inside the Platform SDK (`android-tools-hadk kmod createrepo_c`)
 - [ ] `make hybris-hal droidmedia`
 - [ ] hybris-boot image reaches a telnet shell (tested with `fastboot boot`, nothing flashed)
 - [ ] droid-hal packages, droid-configs, rootfs image
