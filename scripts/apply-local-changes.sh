@@ -18,6 +18,7 @@ for dir in "$HERE"/patches/*/; do
     case "$name" in
         hybris-boot) repo_path="$ROOT/hybris/hybris-boot" ;;
         droidmedia) repo_path="$ROOT/external/droidmedia" ;;
+        dhd) repo_path="$ROOT/rpm/dhd" ;;
         *) echo "Unknown patch folder $name" >&2; exit 1 ;;
     esac
     for p in "$dir"*.patch; do

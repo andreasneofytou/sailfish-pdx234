@@ -1,0 +1,41 @@
+From f2a949de94d75d03a6d7d4dd2856cc606e6f4067 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 12:54:25 +0200
+Subject: [PATCH] [dhd] Build the sparse image tools as C++17
+
+Android 16's libbase headers use std::optional in mapped_file.h, so
+libsparse no longer compiles as gnu++14.
+---
+ helpers/img2simg.mk | 2 +-
+ helpers/simg2img.mk | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/helpers/img2simg.mk b/helpers/img2simg.mk
+index 2f02249..68d727a 100644
+--- a/helpers/img2simg.mk
++++ b/helpers/img2simg.mk
+@@ -2,7 +2,7 @@
+ 
+ IMG2SIMG_SOURCES?= nosourcessupplied
+ 
+-CXXFLAGS+= -std=gnu++14
++CXXFLAGS+= -std=gnu++17
+ 
+ CPPFLAGS+= -Iinclude
+ CPPFLAGS+= -I../base/include -I../../libbase/include
+diff --git a/helpers/simg2img.mk b/helpers/simg2img.mk
+index 3d903dc..2a2c56a 100644
+--- a/helpers/simg2img.mk
++++ b/helpers/simg2img.mk
+@@ -2,7 +2,7 @@
+ 
+ SIMG2IMG_SOURCES?= nosourcessupplied
+ 
+-CXXFLAGS+= -std=gnu++14
++CXXFLAGS+= -std=gnu++17
+ 
+ CPPFLAGS+= -Iinclude
+ CPPFLAGS+= -I../base/include -I../../libbase/include
+-- 
+2.56.1
+
