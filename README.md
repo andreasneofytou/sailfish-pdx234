@@ -92,3 +92,17 @@ git fetch --unshallow --tags github
 git checkout -B master github/master && git branch -u github/master
 git submodule update --init --recursive
 ```
+
+### Install state (2026-12-16)
+
+- `userdata` (sda96) is plain ext4; Sailfish 5.1.0.11 is unpacked in `/.stowaways/sailfishos` on it.
+  Done from the hybris-boot debug shell, using `mke2fs` taken from the image and `nc` over RNDIS,
+  because the built zip would flash slot A's `boot` and expects an ext4 `userdata`.
+- Slot B holds the `~/hadk-images/v9-clean` boot images. **Do not boot slot A (LineageOS) any more**:
+  it would reformat `userdata`.
+- The bootloader falls back to slot A when slot B's retry counter runs out while slot B is not marked
+  successful. `fastboot set_active b` resets the counter. Marking the slot successful from Sailfish
+  is still to do.
+- Open: usb-moded's `developer_mode-android` profile drives the legacy `android_usb` sysfs, which GKI
+  does not have, so USB drops once usb-moded starts. `scripts/catch-debug.sh` masks usb-moded during
+  the init-debug telnet window (port 2323) and turns on a persistent journal.
