@@ -13,7 +13,13 @@
 # Pixel ratio 1.0 was originally jolla phone with 245ppi, and the devices
 # should roughly have their ppi compared to that. Large displays can use
 # bigger ratio if seen fit. Values are with 0.25 increments.
-%define pixel_ratio 1.0
+%define pixel_ratio 2.5
+
+# sparse/etc/ofono/binder.conf (from droid-configs-device) replaces the generic ofono binder
+# config; tags placed before the include so they land in the main package's preamble.
+Provides: ofono-configs
+Obsoletes: ofono-configs-binder
+Conflicts: ofono-configs-binder
 
 %include droid-configs-device/droid-configs.inc
 %include patterns/patterns-sailfish-device-adaptation-pdx234.inc
