@@ -30,7 +30,7 @@ for i in $(seq 1 1200); do
     if [ -e /sys/class/net/$IF ]; then
         try 192.168.2.15
         own=$(ip -6 addr show dev $IF scope link 2>/dev/null | sed -n 's/.*inet6 \(fe80[^/]*\).*/\1/p' | head -1)
-        for a in $(ping -6 -c2 -W1 -I $IF ff02::1 2>/dev/null | sed -n 's/.*from \(fe80[^%: ]*\).*/\1/p' | sort -u); do
+        for a in $(ping -6 -c2 -W1 -I $IF ff02::1 2>/dev/null | sed -n 's/.*from \(fe80[^% ]*\).*/\1/p' | sort -u); do
             [ "$a" = "$own" ] && continue
             echo "phone link-local: $a"
             try "$a%$IF"
