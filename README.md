@@ -62,5 +62,8 @@ Outside this repo:
   - The bootloader refuses `init_boot_b` ("Command not authenticated"): flash it from fastbootd
     (`fastboot reboot fastboot`).
   - fastbootd fails with USB "Protocol error" through a hub; plug straight into the PC.
-  - Back to LineageOS: force off with Power + Volume Up (about 10 s, three vibrations), then hold
+  - A failing slot B falls back to slot A by itself after 7 tries (about 8 to 9 minutes;
+    `fastboot getvar slot-retry-count:b`), with no button presses. Leave it alone so RAM, and
+    with it pstore, survives.
+  - Back to LineageOS by hand: force off with Power + Volume Up (about 10 s, three vibrations), then hold
     Volume Up while plugging in USB (blue light = fastboot), `fastboot set_active a`, `fastboot reboot`.
