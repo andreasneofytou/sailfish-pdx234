@@ -1,0 +1,15 @@
+[Unit]
+Description=Droid system-as-root partition from super
+DefaultDependencies=no
+Requires=droid-dynparts.service
+After=droid-dynparts.service
+Before=system.mount local-fs.target
+
+[Mount]
+What=/dev/mapper/dynpart-system
+Where=/system_root
+Type=auto
+Options=ro
+
+[Install]
+WantedBy=local-fs.target
