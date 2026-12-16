@@ -54,7 +54,9 @@ run_step() {
         ;;
     droid-hal|configs|mw|gg|version)
         cd "$ANDROID_ROOT"
-        rpm/dhd/helpers/build_packages.sh --"$1"
+        # --mw asks "Build <pkg>? [Y/n/all]" per package; its output goes to the log, so the
+        # question would never be seen. Build them all without asking.
+        BUILDMW_QUIET=1 rpm/dhd/helpers/build_packages.sh --"$1" < /dev/null
         ;;
     *)
         echo "unknown step: $1" >&2
