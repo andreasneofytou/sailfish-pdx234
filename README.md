@@ -41,7 +41,15 @@ Outside this repo:
 - [ ] Tools inside the Platform SDK (`android-tools-hadk kmod createrepo_c`)
 - [x] hybris-patches applied (`hybris-patches/apply-patches.sh --mb`, 72 patches)
 - [x] `make hybris-hal droidmedia` (built on the Fedora host with `scripts/build-hal.sh`, 2026-12-16)
-- [ ] hybris-boot image reaches a telnet shell. First try 2026-12-16 on slot B: boot loop, cause not known yet
+- [ ] hybris-boot image reaches a telnet shell. Findings so far (2026-12-16, slot B):
+  - Kernel boots and runs the hybris init script; all vendor_boot modules load fine (proved with a
+    `busybox poweroff -f` canary at script start and after `load_kernel_modules`, cable unplugged:
+    with USB plugged in, the charger wakes the phone again, so the result only shows unplugged).
+  - pstore/ramoops does not survive on this phone, not even a sysrq panic on LineageOS (it lands in
+    recovery). Do not rely on it for logs.
+  - No USB gadget: GKI leaves `CONFIG_USB_CONFIGFS_RNDIS` off, and hybris-boot uses RNDIS. Enabled
+    in `kernel/sailfish.config`; testing that next.
+  - Unexplained: on slot B the phone resets about every 75 s.
 - [ ] droid-hal packages, droid-configs, rootfs image
 - [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
 
