@@ -11,6 +11,7 @@
 #   mw        build_packages.sh --mw
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
+#   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
 #
 # Each run logs to ~/hadk-logs/sdk-<step>.log; the run stops at the first failing step.
 set -euo pipefail
@@ -51,6 +52,11 @@ run_step() {
         printf '#include <stdio.h>\nint main(void){puts("Hello, world!");return 0;}\n' > "$tmp/main.c"
         (cd "$tmp" && mb2 -t "$TARGET" build-shell gcc main.c -o test && file test)
         rm -rf "$tmp"
+        ;;
+    mic)
+        cd "$ANDROID_ROOT"
+        RELEASE=$RELEASE EXTRA_NAME=${EXTRA_NAME:-} rpm/dhd/helpers/build_packages.sh --mic < /dev/null
+        ls -la "$ANDROID_ROOT"/SailfishOS*-$DEVICE*/ 2>/dev/null || true
         ;;
     droid-hal|configs|mw|gg|version)
         cd "$ANDROID_ROOT"
