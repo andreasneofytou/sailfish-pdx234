@@ -49,3 +49,5 @@ Outside this repo:
 - Build memory: Soong's analysis step peaks around 26 GB RAM. On this 30 GB machine it needs the
   32 GB swap file at `/var/swap/swapfile` (btrfs `mkswapfile`, priority 10, below zram). It is not in
   fstab, so after a reboot: `sudo swapon --priority 10 /var/swap/swapfile`.
+- Host packages needed on Fedora: `libxcrypt-compat` (LineageOS's prebuilt perl links `libcrypt.so.1`,
+  used by the kernel build).
