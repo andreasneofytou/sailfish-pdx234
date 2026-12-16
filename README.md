@@ -76,3 +76,16 @@ Outside this repo:
     with it pstore, survives.
   - Back to LineageOS by hand: force off with Power + Volume Up (about 10 s, three vibrations), then hold
     Volume Up while plugging in USB (blue light = fastboot), `fastboot set_active a`, `fastboot reboot`.
+
+### libhybris checkout for the middleware build
+
+`hybris/mw/libhybris` is `mer-hybris/libhybris` (rpm spec plus upstream code as a submodule). After
+`repo sync` it is shallow, detached and without the submodule, which breaks `build_packages.sh --mw`
+(it runs `git pull` and reads the version from tags). Fix it once after each sync:
+
+```
+cd $ANDROID_ROOT/hybris/mw/libhybris
+git fetch --unshallow --tags github
+git checkout -B master github/master && git branch -u github/master
+git submodule update --init --recursive
+```

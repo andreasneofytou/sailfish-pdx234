@@ -12,8 +12,10 @@
   <project path="kernel/sony/sm8550-devicetrees" name="LineageOS/android_kernel_sony_sm8550-devicetrees" revision="lineage-23.2" />
   <project path="kernel/sony/sm8550-modules" name="LineageOS/android_kernel_sony_sm8550-modules" revision="lineage-23.2" />
 
-  <!-- libhybris compat layers (libui_compat_layer, libhwc2_compat_layer), required by hybris-hal -->
-  <project path="hybris/mw/libhybris" name="libhybris/libhybris" revision="master" />
+  <!-- Sailfish's libhybris packaging repo: rpm/ spec and version tags for the middleware build (build_packages.sh mw step),
+       upstream code as a submodule (pinned to the Android 16 merge) whose compat layers
+       (libui_compat_layer, libhwc2_compat_layer) hybris-hal needs. -->
+  <project path="hybris/mw/libhybris" name="mer-hybris/libhybris" revision="master" sync-s="true" />
 
   <project path="vendor/sony/pdx234" name="proprietary_vendor_sony_pdx234" remote="muppets" revision="lineage-23.2" />
   <project path="vendor/sony/sm8550-common" name="proprietary_vendor_sony_sm8550-common" remote="muppets" revision="lineage-23.2" />
