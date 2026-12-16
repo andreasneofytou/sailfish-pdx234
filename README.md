@@ -41,15 +41,16 @@ Outside this repo:
 - [ ] Tools inside the Platform SDK (`android-tools-hadk kmod createrepo_c`)
 - [x] hybris-patches applied (`hybris-patches/apply-patches.sh --mb`, 72 patches)
 - [x] `make hybris-hal droidmedia` (built on the Fedora host with `scripts/build-hal.sh`, 2026-12-16)
-- [ ] hybris-boot image reaches a telnet shell. Findings so far (2026-12-16, slot B):
-  - Kernel boots and runs the hybris init script; all vendor_boot modules load fine (proved with a
-    `busybox poweroff -f` canary at script start and after `load_kernel_modules`, cable unplugged:
-    with USB plugged in, the charger wakes the phone again, so the result only shows unplugged).
-  - pstore/ramoops does not survive on this phone, not even a sysrq panic on LineageOS (it lands in
-    recovery). Do not rely on it for logs.
-  - No USB gadget: GKI leaves `CONFIG_USB_CONFIGFS_RNDIS` off, and hybris-boot uses RNDIS. Enabled
-    in `kernel/sailfish.config`; testing that next.
-  - Unexplained: on slot B the phone resets about every 75 s.
+- [x] hybris-boot reaches the telnet debug shell over USB (2026-12-16, slot B, images in
+  `~/hadk-images/v9-clean`). What it took:
+  - `CONFIG_USB_CONFIGFS_RNDIS=y` (GKI leaves RNDIS off; hybris-boot's gadget uses it).
+  - Starting the ADSP/CDSP in the initramfs (`patches/hybris-boot/0002`): USB-C role detection runs
+    on the ADSP, and without it the phone also resets itself about 62 s after boot.
+  - Debugging notes: pstore/ramoops never survives on this phone. What worked: `busybox poweroff -f`
+    canaries (cable unplugged, or the charger wakes the phone), then a logger in the init script that
+    copied logs into unused space of `boot_b` at 64 MiB, read back from LineageOS with `dd`.
+- [ ] Userdata: LineageOS uses metadata encryption on `userdata` (sda96), so hybris-boot cannot mount
+  it. Installing Sailfish there means formatting it, which wipes LineageOS's data. Decision pending.
 - [ ] droid-hal packages, droid-configs, rootfs image
 - [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
 

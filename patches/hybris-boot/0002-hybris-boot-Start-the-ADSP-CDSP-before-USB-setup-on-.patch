@@ -1,0 +1,78 @@
+From 321ba2df17ae32554dd2de720bba08fe2bf73265 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 12:38:37 +0200
+Subject: [PATCH] [hybris-boot] Start the ADSP/CDSP before USB setup on
+ Qualcomm devices
+
+On Snapdragon 8 Gen 2 (pdx234, Xperia 1 V) USB-C role detection runs on the
+ADSP (pmic_glink/ucsi). Android's init boots it via /sys/kernel/boot_adsp; the
+hybris initramfs did not, so the dwc3 controller stayed in mode 'none', no UDC
+appeared and the debug gadget never enumerated. The device also resets itself
+about 62 s after boot when the ADSP is not running.
+
+Mount the current slot's modem (vfat) and dsp (ext4) partitions read-only,
+point the firmware loader at the modem image folder, boot the ADSP and CDSP,
+and wait up to 20 s for a UDC. Only runs where /sys/kernel/boot_adsp exists.
+
+Change-Id: I3a496f682adefdf2571f08a770eb60038a45c668
+---
+ init-script | 36 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/init-script b/init-script
+index e451bae..7bae68d 100755
+--- a/init-script
++++ b/init-script
+@@ -144,6 +144,40 @@ bootsplash() {
+     fi
+ }
+ 
++# Qualcomm SoCs where Android's init starts the DSPs (/sys/kernel/boot_adsp): USB-C role
++# detection runs on the ADSP (pmic_glink/ucsi), so without it the USB controller never
++# switches to peripheral mode and the debug gadget has no UDC. Mount the current slot's
++# firmware partitions read-only, point the firmware loader at them, boot the DSPs and wait
++# for a UDC.
++find_partition() {
++    for u in /sys/class/block/*/uevent; do
++        if grep -q "^PARTNAME=$1\$" "$u"; then
++            basename "$(dirname "$u")"
++            return
++        fi
++    done
++}
++
++start_remote_processors() {
++    [ -e /sys/kernel/boot_adsp/boot ] || return
++    echo "########################## starting remote processors"
++    slot="$(get_opt androidboot.slot_suffix | head -1)"
++    modem="$(find_partition modem$slot)"
++    dsp="$(find_partition dsp$slot)"
++    mkdir -p /vendor/firmware_mnt /vendor/dsp
++    [ -n "$modem" ] && mount -t vfat -o ro /dev/$modem /vendor/firmware_mnt
++    [ -n "$dsp" ] && mount -t ext4 -o ro /dev/$dsp /vendor/dsp
++    echo -n /vendor/firmware_mnt/image > /sys/module/firmware_class/parameters/path
++    echo 1 > /sys/kernel/boot_adsp/boot
++    [ -e /sys/kernel/boot_cdsp/boot ] && echo 1 > /sys/kernel/boot_cdsp/boot
++    for i in $(seq 1 20); do
++        [ -n "$(ls /sys/class/udc 2>/dev/null)" ] && break
++        sleep 1
++    done
++    echo "UDC after remote processors: $(ls /sys/class/udc 2>&1)"
++    for r in /sys/class/remoteproc/*; do echo "$r: $(cat $r/name) $(cat $r/state)"; done
++}
++
+ load_kernel_modules() {
+     CFG_FILE=/lib/modules/modules.load.recovery
+ 
+@@ -378,6 +412,8 @@ if [ "$DONE_SWITCH" = "no" ]; then
+ 
+     do_hotplug_scan
+ 
++    start_remote_processors
++
+     # Support /dev/block/mmcXXX only in initrd phase
+     ln -s . /dev/block
+     ln -s /proc/mounts /etc/mtab
+-- 
+2.56.1
+
