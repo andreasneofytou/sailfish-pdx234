@@ -12,8 +12,18 @@ UBU_TARBALL=ubuntu-focal-20210531-android-rootfs.tar.bz2
 
 mkdir -p "$DL"
 cd "$DL"
-[ -f "$SDK_TARBALL" ] || curl -fL -O "https://releases.sailfishos.org/sdk/installers/latest/$SDK_TARBALL"
-[ -f "$UBU_TARBALL" ] || curl -fL -O "https://releases.sailfishos.org/ubu/$UBU_TARBALL"
+
+# Downloads go to a .part file that resumes after a dropped connection; only a
+# complete, intact archive is renamed into place.
+fetch() {
+    local url="$1" file="$2"
+    [ -f "$file" ] && return 0
+    curl -fL --retry 10 --retry-all-errors --retry-delay 5 -C - -o "$file.part" "$url"
+    bzip2 -t "$file.part"
+    mv "$file.part" "$file"
+}
+fetch "https://releases.sailfishos.org/sdk/installers/latest/$SDK_TARBALL" "$SDK_TARBALL"
+fetch "https://releases.sailfishos.org/ubu/$UBU_TARBALL" "$UBU_TARBALL"
 
 if [ ! -x "$PLATFORM_SDK_ROOT/sdks/sfossdk/sdk-chroot" ]; then
     sudo mkdir -p "$PLATFORM_SDK_ROOT/sdks/sfossdk"
