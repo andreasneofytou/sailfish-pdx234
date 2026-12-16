@@ -41,7 +41,7 @@ Outside this repo:
 - [ ] Tools inside the Platform SDK (`android-tools-hadk kmod createrepo_c`)
 - [x] hybris-patches applied (`hybris-patches/apply-patches.sh --mb`, 72 patches)
 - [x] `make hybris-hal droidmedia` (built on the Fedora host with `scripts/build-hal.sh`, 2026-12-16)
-- [ ] hybris-boot image reaches a telnet shell (tested with `fastboot boot`, nothing flashed)
+- [ ] hybris-boot image reaches a telnet shell. First try 2026-12-16 on slot B: boot loop, cause not known yet
 - [ ] droid-hal packages, droid-configs, rootfs image
 - [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
 
@@ -55,3 +55,12 @@ Outside this repo:
   fstab, so after a reboot: `sudo swapon --priority 10 /var/swap/swapfile`.
 - Host packages needed on Fedora: `libxcrypt-compat` (LineageOS's prebuilt perl links `libcrypt.so.1`,
   used by the kernel build).
+- Flashing on this phone:
+  - `fastboot boot` is no use: `hybris-boot.img` holds only the kernel; the hybris init is in
+    `hybris-init_boot.img` and the first-stage modules are in `vendor_boot.img`. Test on slot B:
+    `boot_b`, `init_boot_b`, `vendor_boot_b`, `dtbo_b`, then `fastboot set_active b`.
+  - The bootloader refuses `init_boot_b` ("Command not authenticated"): flash it from fastbootd
+    (`fastboot reboot fastboot`).
+  - fastbootd fails with USB "Protocol error" through a hub; plug straight into the PC.
+  - Back to LineageOS: force off with Power + Volume Up (about 10 s, three vibrations), then hold
+    Volume Up while plugging in USB (blue light = fastboot), `fastboot set_active a`, `fastboot reboot`.
