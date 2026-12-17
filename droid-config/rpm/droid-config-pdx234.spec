@@ -21,6 +21,11 @@ Provides: ofono-configs
 Obsoletes: ofono-configs-binder
 Conflicts: ofono-configs-binder
 
+# The service managers in /usr/libexec/droid-hybris/overrides are Android binaries that run against
+# Android's own libraries; without this rpm would require those libraries from Sailfish packages.
+%global __requires_exclude_from ^/usr/libexec/droid-hybris/overrides/.*$
+%global __provides_exclude_from ^/usr/libexec/droid-hybris/overrides/.*$
+
 %include droid-configs-device/droid-configs.inc
 %include patterns/patterns-sailfish-device-adaptation-pdx234.inc
 %include patterns/patterns-sailfish-device-configuration-pdx234.inc
