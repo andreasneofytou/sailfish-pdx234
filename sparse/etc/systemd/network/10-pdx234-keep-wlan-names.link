@@ -1,0 +1,7 @@
+# Keep the kernel's names for the Wi-Fi interfaces. connman and Android's Wi-Fi HAL expect
+# wlan0 and p2p0; the default policy renames wlan0 to wlp1s0 (the chip sits on PCIe).
+[Match]
+OriginalName=wlan* p2p*
+
+[Link]
+NamePolicy=kernel
