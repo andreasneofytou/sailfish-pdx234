@@ -8,26 +8,62 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 > [Manual steps still needed](#manual-steps-still-needed)). Everything here is meant to save the next
 > person the dead ends; it comes with no guarantees, and flashing it wipes Android's data.
 
-## What works (2026-12-17)
+## Hardware status (2026-12-17)
 
-| Area | State |
+Checked on the test phone against every component the Xperia 1 V has.
+
+### Works
+
+| Hardware | Notes |
 |---|---|
-| Boot to Sailfish OS (slot B), USB networking and telnet debug shell | works |
-| Android's init with the vendor services, without SELinux | works |
-| Display, GPU, touch, lock screen, home screen, first-time setup | works |
-| Hardware buttons (power, volume) | works |
-| Wi-Fi (scanning, connecting, Jolla account sign-in) | works |
-| Modem processor | starts; calls and mobile data not tested |
-| Audio: speaker, volume keys | works |
-| Camera | does not open yet: the Sony camera provider crashes in `libcammw.so` |
-| Charging | works (500 mA from a computer; a wall charger negotiates its own rate) |
-| Bluetooth, GPS, sensors, vibration | not tested |
+| Boot (slot B), USB networking, telnet debug shell | boots on its own, no computer needed |
+| Android's init and vendor services, without SELinux | |
+| Display, GPU, touch screen | lock screen, home screen, first-time setup |
+| Power and volume buttons | |
+| Wi-Fi | connects automatically after boot |
+| Loudspeaker | music plays |
+| Charging and battery level | 500 mA from a computer; battery indicator shown |
+| Main back camera | picture in the Camera app |
+| Magnetometer | loads in sensorfw |
+
+### Partly working
+
+| Hardware | State |
+|---|---|
+| Back cameras | only the main lens: Sony exposes main, ultra-wide and telephoto as one logical camera, and the camera API that Sailfish uses cannot zoom below 1x to reach the ultra-wide |
+| Sensors | sensorfw runs but only the magnetometer loads; the accelerometer, gyroscope, proximity and light sensors do not, so auto-rotation, auto-brightness and the in-call screen blanking are missing |
+
+### Missing
+
+| Hardware | State |
+|---|---|
+| Mobile network (calls, SMS, data) | the Qualcomm radio service runs and ofono starts, but ofono finds no modem |
+| Bluetooth | the Android Bluetooth service runs, but the bridge package (bluebinder) is not installed and Bluetooth is soft-blocked |
+| NFC | the NFC chip and its Android service are present, but the Sailfish NFC packages (nfcd) are not installed |
+| Fingerprint reader | the sensor is present (`/dev/esfp0`), but Sailfish has no fingerprint daemon for it |
+| USB modes (file transfer, charging only) | usb-moded is masked; the USB port is used for the debug network |
+
+### Present but not tested yet
+
+| Hardware | What is there |
+|---|---|
+| Front camera | listed as camera 1 |
+| Flashlight | LED nodes `led:torch_0` to `led:torch_3` |
+| Microphone | `source.primary_input` in PulseAudio |
+| Earpiece, headphone jack | jack detected as an input device |
+| Vibration | Android vibrator service and the ngfd vibrator plugin |
+| GPS | Android location service and geoclue-provider-hybris |
+| microSD card | slot detected, no card inserted |
+| Camera button | listed among the hardware keys |
+| Notification LED | red, green and blue LED nodes |
 
 ## Manual steps still needed
 
 None on the test phone since 2026-12-17: it boots to a working home screen with sound, Wi-Fi and
-charging on its own, and everything it runs comes from the `droid-hal-pdx234` and
-`droid-config-pdx234` packages and the boot images built from this repository. A fresh install
+charging on its own. The fixes from the evening of 2026-12-17 (Wi-Fi at boot, Android's 8 MB
+stack, the APEX mounts, the Android 16 configs and the hardware feature list) are committed in
+`droid-config/` but were copied onto the phone by hand: the `droid-config-pdx234` package still
+has to be rebuilt with them. A fresh install
 still has to go through the flashing steps below; the rootfs image (`scripts/sdk-build.sh mic`)
 has not been rebuilt with the new packages yet.
 
