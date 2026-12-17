@@ -1,0 +1,14 @@
+[Unit]
+Description=Restart the ADSP once Android's pd-mapper runs, so the sound card registers
+After=droid-hal-init.service
+Requisite=droid-hal-init.service
+ConditionPathExists=/sys/kernel/boot_adsp/ssr
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/droid/adsp-audio-restart.sh
+RemainAfterExit=yes
+TimeoutStartSec=240
+
+[Install]
+WantedBy=droid-hal-init.service
