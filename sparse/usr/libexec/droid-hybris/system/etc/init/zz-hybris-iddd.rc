@@ -1,0 +1,7 @@
+# Sony's usage statistics daemon (iddd) exits at once without its data partition, and init restarts it
+# every 5 seconds. Sailfish OS does not use it.
+service iddd /bin/true
+    class core
+    user root
+    oneshot
+    disabled
