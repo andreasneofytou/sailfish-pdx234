@@ -1,0 +1,22 @@
+# On Sailfish OS PulseAudio (module-droid-card) loads the audio HAL library into its own process.
+# Android's audioserver and the vendor audio HAL service would load a second copy of the same
+# Qualcomm PAL/AGM stack and hold the hardware, and PulseAudio then hangs in adev_open.
+service audioserver /bin/true
+    class core
+    user root
+    oneshot
+    disabled
+
+service vendor.audio-hal /bin/true
+    class hal
+    user root
+    oneshot
+    disabled
+
+# vendor.audio-hal is also defined in /vendor/etc/init/hw/init.target.rc, which init.rc imports
+# and which may be parsed first. Stop it whenever it runs.
+on property:init.svc.vendor.audio-hal=running
+    stop vendor.audio-hal
+
+on property:init.svc.audioserver=running
+    stop audioserver

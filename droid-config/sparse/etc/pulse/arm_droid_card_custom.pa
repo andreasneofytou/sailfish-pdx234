@@ -1,0 +1,5 @@
+# The vendor audio policy configuration lists Bluetooth LE Audio devices (BLE_HEADSET,
+# BLE_SPEAKER, BLE_BROADCAST and the BLE input), which pulseaudio-modules-droid 14.2.116 has
+# no port names for: it crashes while building its ports. audio_policy_configuration_sailfish.xml
+# is the vendor file without those devices and their routes.
+load-module module-droid-card rate=48000 config=/etc/pulse/audio_policy_configuration_sailfish.xml
