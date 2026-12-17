@@ -25,12 +25,16 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 
 ## Manual steps still needed
 
-- `droid-hal-init.service` is masked on the test phone, and Android's init runs from a test copy of
-  the unit started by hand after each boot, with test builds of `init`, `apexd` and the service
-  managers bind-mounted over the installed ones. The patches behind those binaries are in
-  `patches/`; the packages that ship them are not rebuilt yet.
-- `droid-config/` changes are copied to the phone by hand during testing; the `droid-config-pdx234`
-  package needs a rebuild in the Platform SDK (`scripts/sdk-build.sh configs`).
+Since 2026-12-17 the test phone boots to a working home screen with sound, Wi-Fi and charging on its
+own, with no computer attached. What is still done by hand on top of a flashed image:
+
+- `droid-hal-init` (`/sbin/droid-hal-init`) and `apexd` (`/usr/libexec/droid-hybris/system/bin/apexd`)
+  were replaced on the phone with builds that carry `patches/system-core` and `patches/system-apex`;
+  the `droid-hal-pdx234` package that ships them is not rebuilt yet.
+- The `droid-config/` files were copied to the phone; the `droid-config-pdx234` package needs a
+  rebuild in the Platform SDK (`scripts/sdk-build.sh configs`).
+- The boot image does not carry `patches/hybris-boot/0003` yet (the 500 mA request);
+  `droid-usb-maxpower.service` covers it meanwhile.
 
 ## Decisions
 
