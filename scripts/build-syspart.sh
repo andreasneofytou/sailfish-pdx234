@@ -17,7 +17,7 @@ if [ "${1:-}" != nosync ]; then
     [ $ok = 1 ] || { echo "SYNC FAILED"; exit 1; }
 fi
 echo "build start $(date +%T)"
-bash -c "source build/envsetup.sh >/dev/null && breakfast pdx234 >/dev/null && make -j$(nproc) systemimage vendorimage systemextimage productimage" > "$LOGS/syspart-build.log" 2>&1
+bash -c "source build/envsetup.sh >/dev/null && breakfast pdx234 >/dev/null && make -j${JOBS:-$(nproc)} systemimage vendorimage systemextimage productimage" > "$LOGS/syspart-build.log" 2>&1
 rc=$?
 echo "build exit $rc at $(date +%T)"
 ls -la out/target/product/pdx234/*.img 2>/dev/null
