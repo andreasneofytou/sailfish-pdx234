@@ -1,0 +1,16 @@
+[Unit]
+Description=Show Android APEX mounts to Sailfish
+After=droid-hal-init.service
+Requires=droid-hal-init.service
+# gst-plugin-scanner runs early in the user session and caches plugins that fail to load, so
+# the mounts must be in place before anyone logs in.
+Before=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/droid/android-apex-mounts.sh
+RemainAfterExit=yes
+TimeoutStartSec=200
+
+[Install]
+WantedBy=multi-user.target
