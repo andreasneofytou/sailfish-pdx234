@@ -3,6 +3,35 @@
 Community port of Sailfish OS to the Xperia 1 V (XQ-DQ54, Snapdragon 8 Gen 2 "kalama",
 Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 
+> **Work in progress, for porters.** There is no installable image yet. Sailfish OS boots and runs
+> on the phone, but parts of the setup are still done by hand over the debug shell (see
+> [Manual steps still needed](#manual-steps-still-needed)). Everything here is meant to save the next
+> person the dead ends; it comes with no guarantees, and flashing it wipes Android's data.
+
+## What works (2026-12-17)
+
+| Area | State |
+|---|---|
+| Boot to Sailfish OS (slot B), USB networking and telnet debug shell | works |
+| Android's init with the vendor services, without SELinux | works |
+| Display, GPU, touch, lock screen, home screen, first-time setup | works |
+| Hardware buttons (power, volume) | works |
+| Wi-Fi (scanning, connecting, Jolla account sign-in) | works |
+| Modem processor | starts; calls and mobile data not tested |
+| Audio | no sound yet |
+| Camera | does not open yet |
+| Charging | does not charge under Sailfish yet |
+| Bluetooth, GPS, sensors, vibration | not tested |
+
+## Manual steps still needed
+
+- `droid-hal-init.service` is masked on the test phone, and Android's init runs from a test copy of
+  the unit started by hand after each boot, with test builds of `init`, `apexd` and the service
+  managers bind-mounted over the installed ones. The patches behind those binaries are in
+  `patches/`; the packages that ship them are not rebuilt yet.
+- `droid-config/` changes are copied to the phone by hand during testing; the `droid-config-pdx234`
+  package needs a rebuild in the Platform SDK (`scripts/sdk-build.sh configs`).
+
 ## Decisions
 
 | Item | Choice | Why |
@@ -23,6 +52,15 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 - `scripts/build-hal.sh`: builds hybris-hal and droidmedia on the host with `~/.hadk.env` loaded
 - `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
 - `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master
+- `droid-config/`: the `droid-config-pdx234` packaging (patterns, spec, and the `sparse/` files
+  installed on the phone: systemd units, udev rules and the Android init overrides). It goes to
+  `$ANDROID_ROOT/hybris/droid-configs`, with
+  [mer-hybris/droid-hal-configs](https://github.com/mer-hybris/droid-hal-configs) checked out as its
+  `droid-configs-device` submodule
+- `patches/system-core/`, `patches/system-apex/`: hybris init and apexd changes for running Android's
+  init under systemd without SELinux
+- `patches/syspart-*.patch`: changes to the LineageOS system partition build (service managers
+  without SELinux, BPF loader, no WebView), applied by `scripts/build-syspart.sh`
 - `partitions-pdx234.txt`: partition name to block device map read from the phone (2026-12-16)
 
 Outside this repo:
@@ -55,7 +93,13 @@ Outside this repo:
   Packaging repos are local git repos in `~/hadk/rpm`, `~/hadk/hybris/droid-configs` and
   `~/hadk/hybris/droid-hal-version-pdx234`. Fixes needed: `droid_target_aarch64`, C++17 for the
   sparse image tools (`patches/dhd`), straggler files, droid-config replacing `ofono-configs-binder`.
-- [ ] Display / GPU, touch, then modem, audio, sensors, wifi, bluetooth, camera
+- [x] Android's init runs the vendor services (2026-12-17): service managers and apexd without
+  SELinux, Sony TA partition permissions, cgroup v2 for Android, netd, surfaceflinger, the boot
+  animation and Sony's iddd replaced by inert stubs (`droid-config/sparse/usr/libexec/droid-hybris/`)
+- [x] Display, GPU and touch: lipstick on screen (2026-12-17)
+- [x] Firmware partitions mounted (`modem`, `dsp`, `bluetooth` resolve to the booted slot through a
+  udev rule), Wi-Fi up with the kernel's `wlan0` name kept (2026-12-17)
+- [ ] Audio, camera, charging, modem, sensors, Bluetooth, GPS
 
 ## Notes
 
@@ -101,8 +145,9 @@ git submodule update --init --recursive
 - Slot B holds the `~/hadk-images/v9-clean` boot images. **Do not boot slot A (LineageOS) any more**:
   it would reformat `userdata`.
 - The bootloader falls back to slot A when slot B's retry counter runs out while slot B is not marked
-  successful. `fastboot set_active b` resets the counter. Marking the slot successful from Sailfish
-  is still to do.
+  successful. `fastboot set_active b` resets the counter. Once Android's init runs, mark the slot
+  successful through the boot HAL (method 8 of `android.hardware.boot.IBootControl/default`, run with
+  `service call` from inside an Android process's root); after that the phone no longer falls back.
 - Open: usb-moded's `developer_mode-android` profile drives the legacy `android_usb` sysfs, which GKI
   does not have, so USB drops once usb-moded starts. `scripts/catch-debug.sh` masks usb-moded during
   the init-debug telnet window (port 2323) and turns on a persistent journal.
