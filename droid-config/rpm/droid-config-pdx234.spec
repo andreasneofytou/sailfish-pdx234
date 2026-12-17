@@ -7,6 +7,10 @@
 %define vendor_pretty Sony
 %define device_pretty Xperia 1 V
 
+# Base is LineageOS 23.2 (Android 16): also package droid-configs-device/sparse-16, which
+# disables cameraserver and other Android services and carries gbinder.conf for API level 36.
+%define android_version_major 16
+
 # Community HW adaptations need this
 %define community_adaptation 1
 
