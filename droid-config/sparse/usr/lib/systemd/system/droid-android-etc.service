@@ -3,7 +3,10 @@
 [Unit]
 Description=Bind Android cgroup profiles into /etc
 DefaultDependencies=no
-RequiresMountsFor=/system
+# droid-hybris-overrides.service waits for the Android partitions; RequiresMountsFor=/system
+# here made the boot skip this unit, since /system is mounted after local-fs.target.
+Wants=droid-hybris-overrides.service
+After=droid-hybris-overrides.service
 Before=droid-hal-init.service
 
 [Service]
