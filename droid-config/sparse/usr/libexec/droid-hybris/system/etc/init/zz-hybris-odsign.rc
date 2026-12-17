@@ -1,0 +1,11 @@
+# odsign checks the signatures of ART's compiled boot classpath before zygote may start. Sailfish
+# OS runs no zygote, and odsign cannot even link here (its libraries live in APEXes the hybris
+# linker setup does not load), so Android's init would wait forever for odsign.key.done in
+# post-fs-data. This file is parsed before /system/etc/init, so this definition wins: it only
+# sets the properties odsign would set when it finishes.
+service odsign /system/bin/sh -c "setprop odsign.verification.success 1; setprop odsign.key.done 1; setprop odsign.verification.done 1"
+    class core
+    user root
+    group system
+    disabled
+    oneshot

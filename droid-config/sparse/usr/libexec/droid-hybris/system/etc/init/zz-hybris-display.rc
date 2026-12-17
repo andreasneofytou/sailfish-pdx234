@@ -1,0 +1,14 @@
+# On Sailfish OS lipstick drives the display through the composer HAL itself (qt5-qpa-hwcomposer-plugin).
+# Android's surfaceflinger and boot animation would hold the display, so both are inert here.
+# minisf (minisfservice.rc) still provides the binder services that libraries expect.
+service surfaceflinger /bin/true
+    class core
+    user root
+    oneshot
+    disabled
+
+service bootanim /bin/true
+    class core
+    user root
+    oneshot
+    disabled

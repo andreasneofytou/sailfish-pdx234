@@ -1,0 +1,9 @@
+# netd manages Android's networking: it installs Android's policy routing rules (ending in an
+# "unreachable" catch-all) and firewall chains. On Sailfish OS connman manages the network with
+# the main routing table, and netd's rules cut off every interface it does not manage (the USB
+# network first). This file is parsed before /system/etc/init, so this inert definition wins.
+service netd /bin/true
+    class main
+    user root
+    oneshot
+    disabled

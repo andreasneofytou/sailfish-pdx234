@@ -1,0 +1,3 @@
+# A/B partitions: link the booted slot's partitions under their plain names too
+# (by-partlabel/modem for modem_b), which the generated droid mount units expect.
+SUBSYSTEM=="block", ENV{PARTNAME}=="?*_[ab]", PROGRAM="/usr/bin/droid/slot-partname.sh $env{PARTNAME}", SYMLINK+="disk/by-partlabel/%c"

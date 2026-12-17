@@ -1,0 +1,11 @@
+[Unit]
+Description=Map Android dynamic partitions in super
+DefaultDependencies=no
+After=systemd-udevd.service dev-disk-by\x2dpartlabel-super.device
+Wants=dev-disk-by\x2dpartlabel-super.device
+Before=local-fs-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/droid/dynparts-setup.py
