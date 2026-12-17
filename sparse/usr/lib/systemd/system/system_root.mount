@@ -4,6 +4,9 @@ DefaultDependencies=no
 Requires=droid-dynparts.service
 After=droid-dynparts.service
 Before=system.mount local-fs.target
+# The partition devices only turn ready late in boot, after local-fs.target, and the mount
+# follows then. /system is a bind mount with no device of its own, so pull it in from here.
+Wants=system.mount
 
 [Mount]
 What=/dev/mapper/dynpart-system

@@ -1,0 +1,15 @@
+# Android names vendor ids oem_NNNN and maps each to uid/gid NNNN. Sailfish OS has no such user or
+# group names, so udev drops the generated rules that use them (999-android-system.rules). Repeat
+# them here with the numeric ids. This file sorts after the generated one and overrides it.
+
+# Sony Trim Area: tad (user 2997) reads it, and Android's init waits in post-fs-data for
+# taimport_vendor, which needs tad.
+SUBSYSTEM=="block", ENV{PARTNAME}=="TA", MODE="0660", OWNER="2997", GROUP="2997"
+
+# Qualcomm diagnostics and data path nodes
+KERNEL=="diag", MODE="0660", OWNER="system", GROUP="2901"
+KERNEL=="ipa_adpl", MODE="0660", OWNER="system", GROUP="2905"
+KERNEL=="byte-cntr", MODE="0660", OWNER="system", GROUP="2902"
+KERNEL=="byte-cntr1", MODE="0660", OWNER="system", GROUP="2902"
+KERNEL=="mhi_qdss", MODE="0660", OWNER="system", GROUP="2902"
+DEVPATH=="/class/qdss_bridge/mhi_qdss", TEST=="/sys/$devpath/mode", RUN+="/bin/chmod 0660 /sys/$devpath/mode", RUN+="/bin/chown system:2902 /sys/$devpath/mode"

@@ -1,0 +1,8 @@
+# Sailfish manages storage itself, and vold cannot work here: it looks for /dev/device-mapper
+# and the Android names of the dynamic partitions, aborts, and its reboot_on_failure option
+# then makes init take the whole system down. Init keeps the first definition of a service and
+# reads this folder before /system/etc/init, so this one wins: no class, never started.
+service vold /system/bin/vold
+    disabled
+    oneshot
+    user root

@@ -1,0 +1,5 @@
+# Android's apexd and vold open the device-mapper control node as /dev/device-mapper, the name
+# Android's ueventd gives it. udev names it /dev/mapper/control, so add the Android name as well.
+# Without it apexd cannot mount any APEX that needs a dm device (all compressed ones, among them
+# com.android.tethering with netbpfload), and Android's init then reboots.
+SUBSYSTEM=="misc", KERNEL=="device-mapper", SYMLINK+="device-mapper"

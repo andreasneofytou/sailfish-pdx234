@@ -1,0 +1,15 @@
+# Android's libprocessgroup reads its cgroup and task profiles from /etc and refuses to follow
+# symlinks there, so bind the system partition's copies over the placeholders in Sailfish's /etc.
+[Unit]
+Description=Bind Android cgroup profiles into /etc
+DefaultDependencies=no
+RequiresMountsFor=/system
+Before=droid-hal-init.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for f in cgroups.json task_profiles.json task_profiles; do grep -q " /etc/$f " /proc/mounts || mount --bind /system/etc/$f /etc/$f; done'
+
+[Install]
+WantedBy=droid-hal-init.service
