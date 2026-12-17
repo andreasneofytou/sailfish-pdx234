@@ -1,0 +1,13 @@
+[Unit]
+Description=Make connman take wlan0 when the Wi-Fi driver was not ready at first
+After=connman.service wpa_supplicant.service
+Requires=connman.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/droid/wlan-connman-kick.sh
+RemainAfterExit=yes
+TimeoutStartSec=200
+
+[Install]
+WantedBy=multi-user.target
