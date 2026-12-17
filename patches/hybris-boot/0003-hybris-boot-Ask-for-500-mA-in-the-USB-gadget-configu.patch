@@ -1,0 +1,28 @@
+From 624d0aaa160440a61c736efd2ebfd9e74090d31d Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 16:41:03 +0200
+Subject: [PATCH] [hybris-boot] Ask for 500 mA in the USB gadget configuration
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I911b8a9fc8de6aa60b7c0a78df6f77ab43e19e4f
+---
+ init-script | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/init-script b/init-script
+index 7bae68d..676ea02 100755
+--- a/init-script
++++ b/init-script
+@@ -265,6 +265,9 @@ usb_setup_configfs() {
+ 
+     mkdir $GADGET_DIR/g1/configs/c.1
+     mkdir $GADGET_DIR/g1/configs/c.1/strings/0x409
++    # The configfs default is CONFIG_USB_GADGET_VBUS_DRAW (2 mA on GKI), and the charger then
++    # draws nothing from a computer's USB port. Ask for the USB 2.0 maximum, as Android does.
++    write $GADGET_DIR/g1/configs/c.1/MaxPower 500
+     write $GADGET_DIR/g1/configs/c.1/strings/0x409/configuration "$USB_FUNCTIONS"
+ 
+     if echo $USB_FUNCTIONS | grep -q "rndis"; then
+-- 
+2.56.1
+
