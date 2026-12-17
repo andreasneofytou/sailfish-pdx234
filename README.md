@@ -59,12 +59,18 @@ Checked on the test phone against every component the Xperia 1 V has.
 
 ## Manual steps still needed
 
-None on the test phone since 2026-12-17: it boots to a working home screen with sound, Wi-Fi and
-charging on its own. The fixes from the evening of 2026-12-17 (Wi-Fi at boot, Android's 8 MB
-stack, the APEX mounts, the Android 16 configs and the hardware feature list) are committed in
-`droid-config/` but were copied onto the phone by hand: the `droid-config-pdx234` package still
-has to be rebuilt with them. A fresh install
-still has to go through the flashing steps below; the rootfs image (`scripts/sdk-build.sh mic`)
+None on the test phone since 2026-12-17: it boots to a working home screen with sound, Wi-Fi,
+charging and the main camera on its own, and everything it runs comes from the `droid-hal-pdx234`
+and `droid-config-pdx234` packages (droid-config 1-202612172010) and the boot images built from
+this repository.
+
+Known problem when updating `droid-config-pdx234` on a running phone: `droid-android-etc.service`
+bind-mounts Android's `cgroups.json`, `task_profiles.json` and `task_profiles` over the files of
+the same names in `/etc`, and rpm then fails with "rename failed - Device or resource busy".
+Until this is fixed, unmount the three files first:
+`umount /etc/cgroups.json /etc/task_profiles.json /etc/task_profiles`, install, and reboot.
+
+A fresh install still has to go through the flashing steps below; the rootfs image (`scripts/sdk-build.sh mic`)
 has not been rebuilt with the new packages yet.
 
 ## Decisions
