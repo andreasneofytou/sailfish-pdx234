@@ -1,0 +1,127 @@
+diff --git a/cmds/servicemanager/Access.cpp b/cmds/servicemanager/Access.cpp
+index 6e2abf6..cc4272d 100644
+--- a/cmds/servicemanager/Access.cpp
++++ b/cmds/servicemanager/Access.cpp
+@@ -33,6 +33,13 @@ constexpr bool kIsVendor = false;
+ #endif
+ 
+ #ifdef __ANDROID__
++// Sailfish OS (libhybris) runs Android services with SELinux absent from the kernel. Then there
++// is no policy to check against: allow everything, as the non-Android build of this file does.
++static bool selinuxEnabled() {
++    static const bool enabled = is_selinux_enabled() > 0;
++    return enabled;
++}
++
+ static std::string getPidcon(pid_t pid) {
+     CHECK_EQ(nullptr, IPCThreadState::self()->getServingStackPointer())
+             << "Did not get context from PID " << pid
+@@ -100,6 +107,11 @@ Access::Access() {
+     cb.func_log = kIsVendor ? selinux_vendor_log_callback : selinux_log_callback;
+     selinux_set_callback(SELINUX_CB_LOG, cb);
+ 
++    if (!selinuxEnabled()) {
++        LOG(INFO) << "SELinux is disabled, allowing all service manager requests";
++        return;
++    }
++
+     CHECK(selinux_status_open(true /*fallback*/) >= 0);
+ 
+     CHECK(getcon(&mThisProcessContext) == 0);
+@@ -120,7 +132,8 @@ Access::CallingContext Access::getCallingContext() {
+     return CallingContext {
+         .debugPid = callingPid,
+         .uid = ipc->getCallingUid(),
+-        .sid = callingSid ? std::string(callingSid) : getPidcon(callingPid),
++        .sid = callingSid ? std::string(callingSid)
++                          : (selinuxEnabled() ? getPidcon(callingPid) : std::string()),
+     };
+ #else
+     return CallingContext();
+@@ -142,6 +155,8 @@ bool Access::canList(const CallingContext& ctx) {
+ bool Access::actionAllowed(const CallingContext& sctx, const char* tctx, const char* perm,
+         const std::string& tname) {
+ #ifdef __ANDROID__
++    if (!selinuxEnabled()) return true;
++
+     const char* tclass = "service_manager";
+ 
+     AuditCallbackData data = {
+@@ -163,6 +178,8 @@ bool Access::actionAllowed(const CallingContext& sctx, const char* tctx, const c
+ 
+ bool Access::actionAllowedFromLookup(const CallingContext& sctx, const std::string& name, const char *perm) {
+ #ifdef __ANDROID__
++    if (!selinuxEnabled()) return true;
++
+     char *tctx = nullptr;
+     if (selabel_lookup(getSehandle(), &tctx, name.c_str(), SELABEL_CTX_ANDROID_SERVICE) != 0) {
+         LOG(ERROR) << "SELinux: No match for " << name << " in service_contexts.\n";
+diff --git a/cmds/servicemanager/main.cpp b/cmds/servicemanager/main.cpp
+index df5a8ed..6d085db 100644
+--- a/cmds/servicemanager/main.cpp
++++ b/cmds/servicemanager/main.cpp
+@@ -14,6 +14,14 @@
+  * limitations under the License.
+  */
+ 
++#include <dirent.h>
++#include <limits.h>
++#include <linux/android/binder.h>
++#include <selinux/selinux.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
+ #include <android-base/logging.h>
+ #include <android-base/properties.h>
+ #include <binder/IPCThreadState.h>
+@@ -47,6 +55,31 @@ static void register_perfetto_te_categories() {
+ #endif // !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+ 
+ using ::android::Access;
++
++// Sailfish OS (libhybris): with SELinux absent from the kernel, a context manager registered with
++// FLAT_BINDER_FLAG_TXN_SECURITY_CTX makes every transaction to it fail, because the kernel has no
++// security context to attach (EOPNOTSUPP). Register the plain way instead, on our own driver fd.
++static bool becomeContextManagerWithoutSecctx(const char* driver) {
++    char want[PATH_MAX];
++    if (realpath(driver, want) == nullptr) return false;
++    DIR* dir = opendir("/proc/self/fd");
++    if (dir == nullptr) return false;
++    bool done = false;
++    while (struct dirent* entry = readdir(dir)) {
++        char link[64], target[PATH_MAX];
++        snprintf(link, sizeof(link), "/proc/self/fd/%s", entry->d_name);
++        ssize_t len = readlink(link, target, sizeof(target) - 1);
++        if (len <= 0) continue;
++        target[len] = '\0';
++        if (strcmp(target, want) != 0) continue;
++        int unused = 0;
++        done = ioctl(atoi(entry->d_name), BINDER_SET_CONTEXT_MGR, &unused) == 0;
++        break;
++    }
++    closedir(dir);
++    return done;
++}
++
+ using ::android::IPCThreadState;
+ using ::android::Looper;
+ using ::android::LooperCallback;
+@@ -165,13 +198,15 @@ int main(int argc, char** argv) {
+     IPCThreadState::self()->disableBackgroundScheduling(true);
+ 
+     sp<ServiceManager> manager = sp<ServiceManager>::make(std::make_unique<Access>());
+-    manager->setRequestingSid(true);
++    const bool selinux = is_selinux_enabled() > 0;
++    manager->setRequestingSid(selinux);
+     if (!manager->addService("manager", manager, false /*allowIsolated*/, IServiceManager::DUMP_FLAG_PRIORITY_DEFAULT).isOk()) {
+         LOG(ERROR) << "Could not self register servicemanager";
+     }
+ 
+     IPCThreadState::self()->setTheContextObject(manager);
+-    if (!ps->becomeContextManager()) {
++    if (!(selinux ? ps->becomeContextManager()
++                  : becomeContextManagerWithoutSecctx(ps->getDriverName().c_str()))) {
+         LOG(FATAL) << "Could not become context manager";
+     }
+ 

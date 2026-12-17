@@ -16,6 +16,23 @@ if [ "${1:-}" != nosync ]; then
     done
     [ $ok = 1 ] || { echo "SYNC FAILED"; exit 1; }
 fi
+# Local changes to the syspart tree, as patch file and the project it applies to. repo sync
+# resets the projects, so apply each one again unless it is already in place.
+PATCHES="$(cd "$(dirname "$0")/../patches" && pwd)"
+while read -r patch project; do
+    if git -C "$project" apply --check --reverse "$PATCHES/$patch" 2>/dev/null; then
+        echo "already applied: $patch"
+    elif git -C "$project" apply "$PATCHES/$patch"; then
+        echo "applied: $patch"
+    else
+        echo "PATCH FAILED: $patch"; exit 1
+    fi
+done <<'LIST'
+syspart-build-make-no-webview.patch build/make
+syspart-frameworks-native-servicemanager-no-selinux.patch frameworks/native
+syspart-hwservicemanager-no-selinux.patch system/hwservicemanager
+LIST
+
 echo "build start $(date +%T)"
 bash -c "source build/envsetup.sh >/dev/null && breakfast pdx234 >/dev/null && make -j${JOBS:-$(nproc)} systemimage vendorimage systemextimage productimage" > "$LOGS/syspart-build.log" 2>&1
 rc=$?

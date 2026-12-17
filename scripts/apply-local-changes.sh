@@ -12,6 +12,15 @@ grep -q 'vendor/sony/sailfish.config' "$BC" || \
     sed -i 's#^TARGET_KERNEL_CONFIG += vendor/sony/pdx234.config$#&\nTARGET_KERNEL_CONFIG += vendor/sony/sailfish.config#' "$BC"
 grep -n 'TARGET_KERNEL_CONFIG' "$BC"
 
+# SELinux off in the kernel: Sailfish loads no policy, and a kernel with SELinux initialised but no
+# policy makes every Android service manager access check fail. Leaving it out of the LSM list
+# turns it off entirely (the kernel has no SECURITY_SELINUX_BOOTPARAM for selinux=0). The patched
+# service managers (patches/syspart-*-no-selinux.patch) then allow everything.
+BCC="$ROOT/device/sony/sm8550-common/BoardConfigCommon.mk"
+grep -q '^BOARD_KERNEL_CMDLINE += lsm=' "$BCC" || \
+    sed -i 's#^BOARD_KERNEL_CMDLINE += nosoftlockup$#&\nBOARD_KERNEL_CMDLINE += lsm=landlock,lockdown,yama,loadpin,safesetid,integrity,bpf#' "$BCC"
+grep -n 'BOARD_KERNEL_CMDLINE' "$BCC"
+
 # Patches to synced repos, kept as git commits so they survive until the next repo sync.
 for dir in "$HERE"/patches/*/; do
     name="$(basename "$dir")"

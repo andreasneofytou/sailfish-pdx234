@@ -1,0 +1,153 @@
+diff --git a/AccessControl.cpp b/AccessControl.cpp
+index c8366ca..1deb9cb 100644
+--- a/AccessControl.cpp
++++ b/AccessControl.cpp
+@@ -36,7 +36,17 @@ struct audit_data {
+ 
+ using android::FQName;
+ 
++// Sailfish OS (libhybris) runs with SELinux absent from the kernel: allow everything then.
++static bool selinuxEnabled() {
++    static const bool enabled = is_selinux_enabled() > 0;
++    return enabled;
++}
++
+ AccessControl::AccessControl() {
++    if (!selinuxEnabled()) {
++        ALOGI("SELinux is disabled, allowing all hwservicemanager requests");
++        return;
++    }
+     mSeHandle = selinux_android_hw_service_context_handle();
+     LOG_ALWAYS_FATAL_IF(mSeHandle == nullptr, "Failed to acquire SELinux handle.");
+ 
+@@ -82,6 +92,10 @@ bool AccessControl::canList(const CallingContext& callingContext) {
+ AccessControl::CallingContext AccessControl::getCallingContext(pid_t sourcePid) {
+     char *sourceContext = nullptr;
+ 
++    if (!selinuxEnabled()) {
++        return { false, "", sourcePid };
++    }
++
+     if (getpidcon(sourcePid, &sourceContext) < 0) {
+         ALOGE("SELinux: failed to retrieve process context for pid %d", sourcePid);
+         return { false, "", sourcePid };
+@@ -93,6 +107,9 @@ AccessControl::CallingContext AccessControl::getCallingContext(pid_t sourcePid)
+ }
+ 
+ bool AccessControl::checkPermission(const CallingContext& source, const char *targetContext, const char *perm, const char *interface) {
++    if (!selinuxEnabled()) {
++        return true;
++    }
+     if (!source.sidPresent) {
+         return false;
+     }
+@@ -114,6 +131,10 @@ bool AccessControl::checkPermission(const CallingContext& source, const char *pe
+     char *targetContext = nullptr;
+     bool allowed = false;
+ 
++    if (!selinuxEnabled()) {
++        return true;
++    }
++
+     // Lookup service in hwservice_contexts
+     if (selabel_lookup(mSeHandle, &targetContext, interface, 0) != 0) {
+         ALOGE("No match for interface %s in hwservice_contexts", interface);
+diff --git a/ServiceManager.cpp b/ServiceManager.cpp
+index 73582d2..1f10852 100644
+--- a/ServiceManager.cpp
++++ b/ServiceManager.cpp
+@@ -16,6 +16,7 @@
+ 
+ #define LOG_TAG "hwservicemanager"
+ 
++#include <selinux/selinux.h>
+ #include "ServiceManager.h"
+ #include "Vintf.h"
+ 
+@@ -43,6 +44,12 @@ AccessControl::CallingContext getBinderCallingContext() {
+     const char* sid = self->getCallingSid();
+ 
+     if (sid == nullptr) {
++        // Sailfish OS (libhybris): without SELinux no caller carries a security context, and
++        // AccessControl allows everything, so there is nothing to look up.
++        if (is_selinux_enabled() <= 0) {
++            return AccessControl::getCallingContext(pid);
++        }
++
+         if (pid != getpid()) {
+             android_errorWriteLog(0x534e4554, "121035042");
+         }
+diff --git a/service.cpp b/service.cpp
+index ec8cef1..6ef6704 100644
+--- a/service.cpp
++++ b/service.cpp
+@@ -16,6 +16,14 @@
+ 
+ #define LOG_TAG "hwservicemanager"
+ 
++#include <dirent.h>
++#include <limits.h>
++#include <linux/android/binder.h>
++#include <selinux/selinux.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
+ #include <utils/Log.h>
+ 
+ #include <inttypes.h>
+@@ -52,6 +60,31 @@ using android::hardware::ProcessState;
+ // libhidl
+ using android::hardware::handleTransportPoll;
+ using android::hardware::setRequestingSid;
++
++// Sailfish OS (libhybris): with SELinux absent from the kernel, a context manager registered with
++// FLAT_BINDER_FLAG_TXN_SECURITY_CTX makes every transaction to it fail, because the kernel has no
++// security context to attach (EOPNOTSUPP). Register the plain way instead, on our own driver fd.
++static bool becomeContextManagerWithoutSecctx(const char* driver) {
++    char want[PATH_MAX];
++    if (realpath(driver, want) == nullptr) return false;
++    DIR* dir = opendir("/proc/self/fd");
++    if (dir == nullptr) return false;
++    bool done = false;
++    while (struct dirent* entry = readdir(dir)) {
++        char link[64], target[PATH_MAX];
++        snprintf(link, sizeof(link), "/proc/self/fd/%s", entry->d_name);
++        ssize_t len = readlink(link, target, sizeof(target) - 1);
++        if (len <= 0) continue;
++        target[len] = '\0';
++        if (strcmp(target, want) != 0) continue;
++        int unused = 0;
++        done = ioctl(atoi(entry->d_name), BINDER_SET_CONTEXT_MGR, &unused) == 0;
++        break;
++    }
++    closedir(dir);
++    return done;
++}
++
+ using android::hardware::HidlReturnRestriction;
+ using android::hardware::setProcessHidlReturnRestriction;
+ using android::hardware::setupTransportPolling;
+@@ -162,7 +195,8 @@ int main() {
+     }
+ 
+     sp<ServiceManager> manager = new ServiceManager();
+-    setRequestingSid(manager, true);
++    const bool selinux = is_selinux_enabled() > 0;
++    setRequestingSid(manager, selinux);
+ 
+     if (!manager->add(serviceName, manager).withDefault(false)) {
+         ALOGE("Failed to register hwservicemanager with itself.");
+@@ -186,7 +220,11 @@ int main() {
+     sp<BHwBinder> service = static_cast<BHwBinder*>(binder.get()); // local binder object
+     IPCThreadState::self()->setTheContextObject(service);
+     // Then tell the kernel
+-    ProcessState::self()->becomeContextManager();
++    if (selinux) {
++        ProcessState::self()->becomeContextManager();
++    } else if (!becomeContextManagerWithoutSecctx("/dev/hwbinder")) {
++        LOG_ALWAYS_FATAL("Could not become context manager");
++    }
+ 
+     int rc = property_set("hwservicemanager.ready", "true");
+     if (rc) {
