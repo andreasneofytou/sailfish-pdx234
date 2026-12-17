@@ -158,3 +158,9 @@ git submodule update --init --recursive
 - `super` slot B still holds LineageOS 24 (staged OTA). Sailfish needs the hybris tree's own
   `system`, `vendor`, `system_ext` and `product` images there (official Xperia guides: `make
   systemimage vendorimage`). Build started 2026-12-16 14:50, about 116k steps.
+
+## License
+
+The scripts, configuration and documentation in this repository are under the MIT License
+(`LICENSE`). The files in `patches/` change other projects and are under those projects' licenses:
+Apache 2.0 for the Android (AOSP and LineageOS) sources, GPL 2.0 for hybris-boot and the kernel.
