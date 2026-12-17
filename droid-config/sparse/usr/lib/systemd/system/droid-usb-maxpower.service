@@ -1,0 +1,14 @@
+[Unit]
+Description=Ask for 500 mA from the USB port, so the phone charges from a computer
+DefaultDependencies=no
+After=sys-kernel-config.mount
+Before=droid-hal-init.service systemd-user-sessions.service
+ConditionPathExists=/sys/kernel/config/usb_gadget/g1/configs/c.1/MaxPower
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/droid/usb-gadget-maxpower.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

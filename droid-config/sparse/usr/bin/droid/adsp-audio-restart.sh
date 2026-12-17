@@ -27,6 +27,9 @@ until has_card; do
     sleep 1
 done
 echo "Sound card registered"
+# The card registers before the ADSP can open audio graphs. A PulseAudio restarted within a few
+# seconds loads fine but then fails every stream with "graph open failed" (-131), so wait.
+sleep 15
 
 # PulseAudio may have started, and failed, before the card existed.
 for dir in /run/user/*; do
