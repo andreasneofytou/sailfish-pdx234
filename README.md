@@ -18,8 +18,8 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 | Hardware buttons (power, volume) | works |
 | Wi-Fi (scanning, connecting, Jolla account sign-in) | works |
 | Modem processor | starts; calls and mobile data not tested |
-| Audio | no sound yet |
-| Camera | does not open yet |
+| Audio: speaker, volume keys | works |
+| Camera | does not open yet: the Sony camera provider crashes in `libcammw.so` |
 | Charging | does not charge under Sailfish yet |
 | Bluetooth, GPS, sensors, vibration | not tested |
 
@@ -99,7 +99,12 @@ Outside this repo:
 - [x] Display, GPU and touch: lipstick on screen (2026-12-17)
 - [x] Firmware partitions mounted (`modem`, `dsp`, `bluetooth` resolve to the booted slot through a
   udev rule), Wi-Fi up with the kernel's `wlan0` name kept (2026-12-17)
-- [ ] Audio, camera, charging, modem, sensors, Bluetooth, GPS
+- [x] Audio (2026-12-17): Android's audioserver and audio HAL service are inert, so PulseAudio
+  alone drives the PAL/AGM stack; PulseAudio reads the vendor audio policy configuration without
+  the Bluetooth LE Audio devices (pulseaudio-modules-droid 14.2.116 crashes on them);
+  `droid-adsp-audio.service` restarts the ADSP once pd-mapper runs, because the ADSP that the boot
+  image starts early never brings up its audio domain ("apm is not up")
+- [ ] Camera, charging, modem, sensors, Bluetooth, GPS
 
 ## Notes
 
