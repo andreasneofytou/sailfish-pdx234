@@ -20,7 +20,7 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 | Modem processor | starts; calls and mobile data not tested |
 | Audio: speaker, volume keys | works |
 | Camera | does not open yet: the Sony camera provider crashes in `libcammw.so` |
-| Charging | does not charge under Sailfish yet |
+| Charging | works (500 mA from a computer; a wall charger negotiates its own rate) |
 | Bluetooth, GPS, sensors, vibration | not tested |
 
 ## Manual steps still needed
@@ -104,7 +104,10 @@ Outside this repo:
   the Bluetooth LE Audio devices (pulseaudio-modules-droid 14.2.116 crashes on them);
   `droid-adsp-audio.service` restarts the ADSP once pd-mapper runs, because the ADSP that the boot
   image starts early never brings up its audio domain ("apm is not up")
-- [ ] Camera, charging, modem, sensors, Bluetooth, GPS
+- [x] Charging (2026-12-17): the USB gadget asked for 2 mA (the configfs default), so the charger
+  drew nothing from a computer. `patches/hybris-boot/0003` sets 500 mA in the boot image;
+  `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
+- [ ] Camera, modem, sensors, Bluetooth, GPS
 
 ## Notes
 
