@@ -31,6 +31,7 @@ done <<'LIST'
 syspart-build-make-no-webview.patch build/make
 syspart-frameworks-native-servicemanager-no-selinux.patch frameworks/native
 syspart-hwservicemanager-no-selinux.patch system/hwservicemanager
+syspart-connectivity-netbpfload-allow-existing-programs.patch packages/modules/Connectivity
 LIST
 
 echo "build start $(date +%T)"

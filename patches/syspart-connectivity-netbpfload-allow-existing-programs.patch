@@ -1,0 +1,28 @@
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 2388647..0361dfd 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1820,18 +1820,18 @@ static int doLoad(char** argv, char * const envp[]) {
+     }
+ 
+     if (runningAsRoot) {  // implies U QPR3+ and kernel 4.14+
+-        // There should not be any programs or maps yet
++        // There should not be any programs or maps yet. (Sailfish OS) Except that there, systemd
++        // is PID 1 and loads cgroup BPF programs of its own before Android's init even starts.
++        // Nothing below relies on the kernel holding no other programs, so only warn.
+         errno = 0;
+         uint32_t progId = bpfGetNextProgId(0);  // expect 0 with errno == ENOENT
+         if (progId || errno != ENOENT) {
+-            ALOGE("bpfGetNextProgId(zero) returned %u (errno %d)", progId, errno);
+-            return 32;
++            ALOGW("bpfGetNextProgId(zero) returned %u (errno %d), continuing", progId, errno);
+         }
+         errno = 0;
+         uint32_t mapId = bpfGetNextMapId(0);  // expect 0 with errno == ENOENT
+         if (mapId || errno != ENOENT) {
+-            ALOGE("bpfGetNextMapId(zero) returned %u (errno %d)", mapId, errno);
+-            return 33;
++            ALOGW("bpfGetNextMapId(zero) returned %u (errno %d), continuing", mapId, errno);
+         }
+     } else if (isAtLeastKernelVersion(4, 14)) {  // implies S through U QPR2
+         // bpfGetNext{Prog,Map}Id require 4.14+

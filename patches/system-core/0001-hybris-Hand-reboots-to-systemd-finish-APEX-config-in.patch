@@ -1,0 +1,168 @@
+From 272bf8c18adccfd5c49f4dbcedd3e15f38334c49 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 12:45:59 +0200
+Subject: [PATCH] (hybris) Hand reboots to systemd, finish APEX config, inert
+ zygote
+
+Android's shutdown kills every process but PID 1, which on Sailfish OS is
+systemd, so init died before it could reboot and the device hung. Pass the
+request to systemctl instead (HYBRIS_INIT_REBOOT=ignore only logs it).
+
+Without mount namespaces every perform_apex_config counted as the bootstrap
+namespace, so the call after /data skipped as a repeat and updatable
+services such as bpfloader never started.
+
+Zygote must never run on Sailfish OS, but netd restarts it; make it an
+inert service.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ie89886263526b758aaea935eeb4cbd1b539e27df
+---
+ init/builtins.cpp        | 11 ++++++++++-
+ init/reboot.cpp          | 23 +++++++++++++++++++++++
+ rootdir/init.zygote32.rc | 23 +++++------------------
+ rootdir/init.zygote64.rc | 23 +++++------------------
+ 4 files changed, 43 insertions(+), 37 deletions(-)
+
+diff --git a/init/builtins.cpp b/init/builtins.cpp
+index 2b27e4e..55d2c27 100644
+--- a/init/builtins.cpp
++++ b/init/builtins.cpp
+@@ -1245,6 +1245,12 @@ static void create_apex_data_dirs() {
+     }
+ }
+ 
++// (hybris) Init sets up no mount namespaces here, so both namespace ids stay empty and every
++// perform_apex_config would count as the bootstrap namespace: the call after /data is ready would
++// be skipped as a repeat, and updatable services (bpfloader) could never start. Remember when the
++// rc files switch to the default namespace instead.
++static bool hybris_in_default_mount_ns = false;
++
+ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
+     // Do create apex data directories if /data/misc/apexdata exists
+     if (access("/data/misc/apexdata", 0) == 0) {
+@@ -1255,7 +1261,9 @@ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
+         PLOG(ERROR) << "restorecon failed: " << kApexInfolist;
+     }
+ 
+-    MountNamespace current_mnt_ns = GetCurrentMountNamespace().value_or(NS_BOOTSTRAP);
++    MountNamespace current_mnt_ns = hybris_in_default_mount_ns
++            ? NS_DEFAULT
++            : GetCurrentMountNamespace().value_or(NS_BOOTSTRAP);
+     // We don't want to parse the same apexes twice in the same mount namespace.
+     static std::map<MountNamespace, bool> apex_parsed;
+     if (!std::exchange(apex_parsed[current_mnt_ns], true)) {
+@@ -1279,6 +1287,7 @@ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
+ }
+ 
+ static Result<void> do_enter_default_mount_ns(const BuiltinArguments& args) {
++    hybris_in_default_mount_ns = true;
+     if (auto result = SwitchToMountNamespaceIfNeeded(NS_DEFAULT); !result.ok()) {
+         return result.error();
+     }
+diff --git a/init/reboot.cpp b/init/reboot.cpp
+index 559282e..0494c23 100644
+--- a/init/reboot.cpp
++++ b/init/reboot.cpp
+@@ -27,6 +27,8 @@
+ #include <mntent.h>
+ #include <semaphore.h>
+ #include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
+ #include <sys/cdefs.h>
+ #include <sys/ioctl.h>
+ #include <sys/mount.h>
+@@ -1080,6 +1082,27 @@ void HandleShutdownRequestedMessage(const std::string& command) {
+ }
+ 
+ void HandlePowerctlMessage(const std::string& command) {
++    // (hybris) On Sailfish OS systemd is PID 1. Android's shutdown sequence kills every process but
++    // PID 1 (sysrq 'i'), which takes this init down with everything else before it can reboot, and
++    // leaves the device hung. Hand the request to systemd instead. Set HYBRIS_INIT_REBOOT=ignore in
++    // the environment to only log it, which keeps a device that is being debugged up.
++    {
++        const char* mode = getenv("HYBRIS_INIT_REBOOT");
++        const bool poweroff = android::base::StartsWith(command, "shutdown");
++        if (mode != nullptr && strcmp(mode, "ignore") == 0) {
++            LOG(ERROR) << "hybris: ignoring Android's request '" << command << "'";
++            return;
++        }
++        LOG(ERROR) << "hybris: passing Android's request '" << command << "' to systemd";
++        pid_t pid = fork();
++        if (pid == 0) {
++            execl("/bin/systemctl", "systemctl", "--no-block", poweroff ? "poweroff" : "reboot",
++                  nullptr);
++            _exit(127);
++        }
++        return;
++    }
++
+     unsigned int cmd = 0;
+     std::vector<std::string> cmd_params = Split(command, ",");
+     std::string reboot_target = "";
+diff --git a/rootdir/init.zygote32.rc b/rootdir/init.zygote32.rc
+index a05bde3..1ea352a 100644
+--- a/rootdir/init.zygote32.rc
++++ b/rootdir/init.zygote32.rc
+@@ -1,21 +1,8 @@
+-service zygote /system/bin/app_process -Xzygote /system/bin --zygote --start-system-server
++# (hybris) Sailfish OS runs no Android framework, so zygote must never run. Other services still
++# restart it (netd: onrestart restart zygote), and "restart" ignores "disabled", so keep an inert
++# service under the name: no critical flag, no sockets, no onrestart chain.
++service zygote /bin/true
+     class main
+-    priority -20
+     user root
+-    group root readproc reserved_disk
+-    socket zygote stream 660 root system
+-    socket usap_pool_primary stream 660 root system
+-    onrestart exec_background - system system -- /system/bin/vdc volume abort_fuse
+-    onrestart write /sys/power/state on
+-    # NOTE: If the wakelock name here is changed, then also
+-    # update it in SystemSuspend.cpp
+-    onrestart write /sys/power/wake_lock zygote_kwl
+-    onrestart restart audioserver
+-    onrestart restart cameraserver
+-    onrestart restart media
+-    onrestart restart --only-if-running media.tuner
+-    onrestart restart netd
+-    onrestart restart wificond
+-    task_profiles ProcessCapacityHigh MaxPerformance
+-    critical window=${zygote.critical_window.minute:-off} target=zygote-fatal
++    oneshot
+     disabled
+diff --git a/rootdir/init.zygote64.rc b/rootdir/init.zygote64.rc
+index d770078..1ea352a 100644
+--- a/rootdir/init.zygote64.rc
++++ b/rootdir/init.zygote64.rc
+@@ -1,21 +1,8 @@
+-service zygote /system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server --socket-name=zygote
++# (hybris) Sailfish OS runs no Android framework, so zygote must never run. Other services still
++# restart it (netd: onrestart restart zygote), and "restart" ignores "disabled", so keep an inert
++# service under the name: no critical flag, no sockets, no onrestart chain.
++service zygote /bin/true
+     class main
+-    priority -20
+     user root
+-    group root readproc reserved_disk
+-    socket zygote stream 660 root system
+-    socket usap_pool_primary stream 660 root system
+-    onrestart exec_background - system system -- /system/bin/vdc volume abort_fuse
+-    onrestart write /sys/power/state on
+-    # NOTE: If the wakelock name here is changed, then also
+-    # update it in SystemSuspend.cpp
+-    onrestart write /sys/power/wake_lock zygote_kwl
+-    onrestart restart audioserver
+-    onrestart restart cameraserver
+-    onrestart restart media
+-    onrestart restart --only-if-running media.tuner
+-    onrestart restart netd
+-    onrestart restart wificond
+-    task_profiles ProcessCapacityHigh MaxPerformance
+-    critical window=${zygote.critical_window.minute:-off} target=zygote-fatal
++    oneshot
+     disabled
+-- 
+2.56.1
+

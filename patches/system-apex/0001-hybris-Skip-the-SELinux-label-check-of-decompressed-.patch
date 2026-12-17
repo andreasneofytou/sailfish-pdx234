@@ -1,0 +1,30 @@
+From ff311e90be986d81d56d931e84af4712d2934513 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 12:46:00 +0200
+Subject: [PATCH] (hybris) Skip the SELinux label check of decompressed APEXes
+ without SELinux
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ie8af7281496b76de7c4fc927e5279ab268dba4b2
+---
+ apexd/apexd.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/apexd/apexd.cpp b/apexd/apexd.cpp
+index 4c86a99..47125a8 100644
+--- a/apexd/apexd.cpp
++++ b/apexd/apexd.cpp
+@@ -2463,6 +2463,10 @@ Result<ApexFile> OpenAndValidateDecompressedApex(const ApexFile& capex,
+   if (!result.ok()) {
+     return result.error();
+   }
++  // (hybris) Without SELinux in the kernel files carry no label: there is nothing to check.
++  if (is_selinux_enabled() <= 0) {
++    return std::move(*apex);
++  }
+   auto ctx = GetfileconPath(apex_path);
+   if (!ctx.ok()) {
+     return ctx.error();
+-- 
+2.56.1
+
