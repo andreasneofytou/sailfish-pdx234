@@ -1,0 +1,11 @@
+Files here are bind-mounted over the same path under / before Android's init starts
+(droid-hybris-overrides.service). They are built from the LineageOS system partition tree with
+the patches/syspart-*.patch changes (scripts/build-syspart.sh):
+
+- system/bin/servicemanager, vendor/bin/vndservicemanager, system_ext/bin/hwservicemanager:
+  run without SELinux (syspart-frameworks-native-servicemanager-no-selinux.patch,
+  syspart-hwservicemanager-no-selinux.patch)
+- system/apex/com.android.tethering.capex: netbpfload accepts BPF programs that systemd loaded
+  first (syspart-connectivity-netbpfload-allow-existing-programs.patch)
+
+/vendor is a read-only erofs image, so these are mounted instead of written into the partitions.

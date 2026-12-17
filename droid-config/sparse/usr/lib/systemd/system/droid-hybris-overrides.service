@@ -1,0 +1,12 @@
+[Unit]
+Description=Mount the Android partitions and the hybris builds of Android binaries over them
+DefaultDependencies=no
+After=droid-dynparts.service
+Before=droid-hal-init.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/droid/wait-android-mounts.sh
+ExecStart=/usr/bin/droid/hybris-overrides.sh
+RemainAfterExit=yes
+TimeoutStartSec=240
