@@ -1,0 +1,3 @@
+[apps/jolla-camera]
+# 1 is the main lens, the second entry the ultra-wide one (see patches/droidmedia)
+backCameraLabels=['1', '0.7']
