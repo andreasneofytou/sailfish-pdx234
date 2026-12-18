@@ -32,7 +32,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Hardware | State |
 |---|---|
 | Back cameras | only the main lens: Sony exposes main, ultra-wide and telephoto as one logical camera, and the camera API that Sailfish uses cannot zoom below 1x to reach the ultra-wide |
-| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (the loudspeaker does not work yet) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
+| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (loudspeaker too, but PulseAudio crashed once when it was switched on right after the call connected; not found yet) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
 
 ### Missing
 
@@ -151,7 +151,7 @@ Outside this repo:
   drew nothing from a computer. `patches/hybris-boot/0003` sets 500 mA in the boot image;
   `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
 - [x] Sensors and Bluetooth discovery (2026-12-18)
-- [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker still missing in calls
+- [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker works
 - [ ] GPS, wide camera
 
 ## Notes
