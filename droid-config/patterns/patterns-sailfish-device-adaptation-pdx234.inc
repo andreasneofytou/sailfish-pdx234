@@ -12,6 +12,7 @@ Requires: droid-config-pdx234-policy-settings
 Requires: droid-config-pdx234-preinit-plugin
 Requires: droid-config-pdx234-flashing
 Requires: droid-config-pdx234-bluez5
+Requires: bluebinder
 Requires: droid-hal-version-pdx234
 
 # Hybris packages
