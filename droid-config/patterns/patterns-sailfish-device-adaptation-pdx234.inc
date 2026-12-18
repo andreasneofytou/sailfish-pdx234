@@ -13,6 +13,9 @@ Requires: droid-config-pdx234-preinit-plugin
 Requires: droid-config-pdx234-flashing
 Requires: droid-config-pdx234-bluez5
 Requires: bluebinder
+
+# Telephony
+Requires: ofono-binder-plugin
 Requires: droid-hal-version-pdx234
 
 # Hybris packages
