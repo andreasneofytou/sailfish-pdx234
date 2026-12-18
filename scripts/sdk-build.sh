@@ -10,6 +10,7 @@
 #   configs   build_packages.sh --configs
 #   mw        build_packages.sh --mw
 #   sensors   hybris-libsensorfw-qt5-binder from sensorfw $SENSORFW_TAG (see below)
+#   bluetooth bluebinder $BLUEBINDER_TAG plus patches/bluebinder
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
 #   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
@@ -24,12 +25,15 @@ TARGET=$VENDOR-$DEVICE-$PORT_ARCH
 # Sailfish OS 5.1.0.11 ships sensorfw 0.15.1, which only speaks HIDL. Android 16's sensor HAL is
 # AIDL only, supported since 0.15.2. The stock sensor daemon stays, only the hybris part is built.
 SENSORFW_TAG=0.15.3
+# The WCN785x Bluetooth firmware advertises a command it rejects; the patch lets bluebinder hide it.
+BLUEBINDER_TAG=1.0.22
+PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
 DL=$HOME/hadk-downloads
 LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth gg version)
 
 run_step() {
     case "$1" in
@@ -73,6 +77,20 @@ run_step() {
             return 1
         fi
         ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/hybris-libsensorfw-qt5-binder-*.rpm
+        ;;
+    bluetooth)
+        src=$ANDROID_ROOT/hybris/mw/bluebinder
+        [ -d "$src" ] || git clone https://github.com/mer-hybris/bluebinder.git "$src"
+        git -C "$src" checkout -q -B pdx234 "$BLUEBINDER_TAG"
+        git -C "$src" -c user.name=builder -c user.email=builder@localhost \
+            am "$PATCHES"/bluebinder/*.patch
+        cd "$ANDROID_ROOT"
+        if ! rpm/dhd/helpers/build_packages.sh --build=hybris/mw/bluebinder \
+            --spec=rpm/bluebinder.spec < /dev/null; then
+            tail -40 "$ANDROID_ROOT/hybris/mw/bluebinder.log"
+            return 1
+        fi
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/bluebinder-*.rpm
         ;;
     droid-hal|configs|mw|gg|version)
         cd "$ANDROID_ROOT"

@@ -8,7 +8,7 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 > [Manual steps still needed](#manual-steps-still-needed)). Everything here is meant to save the next
 > person the dead ends; it comes with no guarantees, and flashing it wipes Android's data.
 
-## Hardware status (2026-12-17)
+## Hardware status (2026-12-18)
 
 Checked on the test phone against every component the Xperia 1 V has.
 
@@ -24,21 +24,20 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Loudspeaker | music plays |
 | Charging and battery level | 500 mA from a computer; battery indicator shown |
 | Main back camera | picture in the Camera app |
-| Magnetometer | loads in sensorfw |
+| Sensors | accelerometer, gyroscope, magnetometer/compass, light, proximity and screen orientation all deliver readings; auto-rotation works. Needs the sensorfw 0.15.3 hybris package (`scripts/sdk-build.sh sensors`): Android 16's sensor HAL is AIDL only, the stock 0.15.1 only speaks HIDL |
+| Bluetooth | adapter comes up and finds devices; pairing, audio and file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
 
 ### Partly working
 
 | Hardware | State |
 |---|---|
 | Back cameras | only the main lens: Sony exposes main, ultra-wide and telephoto as one logical camera, and the camera API that Sailfish uses cannot zoom below 1x to reach the ultra-wide |
-| Sensors | sensorfw runs but only the magnetometer loads; the accelerometer, gyroscope, proximity and light sensors do not, so auto-rotation, auto-brightness and the in-call screen blanking are missing |
 
 ### Missing
 
 | Hardware | State |
 |---|---|
 | Mobile network (calls, SMS, data) | the Qualcomm radio service runs and ofono starts, but ofono finds no modem |
-| Bluetooth | the Android Bluetooth service runs, but the bridge package (bluebinder) is not installed and Bluetooth is soft-blocked |
 | NFC | the NFC chip and its Android service are present, but the Sailfish NFC packages (nfcd) are not installed |
 | Fingerprint reader | the sensor is present (`/dev/esfp0`), but Sailfish has no fingerprint daemon for it |
 | USB modes (file transfer, charging only) | usb-moded is masked; the USB port is used for the debug network |
@@ -92,6 +91,7 @@ has not been rebuilt with the new packages yet.
 - `scripts/apply-local-changes.sh`: copies our changes into `~/hadk` and applies `patches/`; rerun after every `repo sync`
 - `scripts/build-hal.sh`: builds hybris-hal and droidmedia on the host with `~/.hadk.env` loaded
 - `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
+- `patches/bluebinder/`: lets bluebinder hide commands the Bluetooth firmware wrongly claims to support
 - `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master
 - `droid-config/`: the `droid-config-pdx234` packaging (patterns, spec, and the `sparse/` files
   installed on the phone: systemd units, udev rules and the Android init overrides). It goes to
@@ -148,7 +148,8 @@ Outside this repo:
 - [x] Charging (2026-12-17): the USB gadget asked for 2 mA (the configfs default), so the charger
   drew nothing from a computer. `patches/hybris-boot/0003` sets 500 mA in the boot image;
   `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
-- [ ] Camera, modem, sensors, Bluetooth, GPS
+- [x] Sensors and Bluetooth discovery (2026-12-18)
+- [ ] Modem, GPS, wide camera
 
 ## Notes
 

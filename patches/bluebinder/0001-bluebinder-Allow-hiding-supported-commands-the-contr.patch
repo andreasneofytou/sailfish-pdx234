@@ -1,0 +1,86 @@
+From 650c2cc1f686cabdff0b5ce3b23e7bd69ae95df7 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 12:11:00 +0200
+Subject: [PATCH] [bluebinder] Allow hiding supported commands the controller
+ rejects
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ bluebinder.c | 40 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+
+diff --git a/bluebinder.c b/bluebinder.c
+index e0cdcd9..9dafccc 100644
+--- a/bluebinder.c
++++ b/bluebinder.c
+@@ -986,6 +986,37 @@ process_packets_once(
+     return G_SOURCE_REMOVE;
+ }
+ 
++/*
++ * BLUEBINDER_LOCAL_COMMANDS_MASK lists HCI commands to hide from the kernel as
++ * space separated "octet:bits" pairs: octet is the decimal index into the
++ * Supported_Commands field of HCI_Read_Local_Supported_Commands, bits is the
++ * hexadecimal mask to clear there. For controllers that claim support for a
++ * command and then reject it, which makes the kernel give up on the adapter.
++ */
++#define SUPPORTED_COMMANDS_SIZE 64
++
++static
++void
++parse_commands_mask(
++    const char *value,
++    uint8_t *mask)
++{
++    while (value && *value) {
++        unsigned int octet, bits;
++        int used = 0;
++
++        if (sscanf(value, " %u:%x%n", &octet, &bits, &used) != 2 ||
++            octet >= SUPPORTED_COMMANDS_SIZE || bits > 0xff) {
++            fprintf(stderr, "Ignoring invalid BLUEBINDER_LOCAL_COMMANDS_MASK from \"%s\"\n", value);
++            return;
++        }
++        mask[octet] |= bits;
++        fprintf(stderr, "Hiding supported commands octet %u bits 0x%02x\n", octet, bits);
++        value += used;
++        value += strspn(value, " ");
++    }
++}
++
+ static
+ GBinderLocalReply*
+ bluebinder_callbacks_transact(
+@@ -998,6 +1029,7 @@ bluebinder_callbacks_transact(
+ {
+     static unsigned long long local_features_mask = 0;
+     static unsigned long long local_ext_features_page_2_mask = 0;
++    static uint8_t local_commands_mask[SUPPORTED_COMMANDS_SIZE] = { 0 };
+     static int env_gotten = 0;
+     struct proxy *proxy = user_data;
+     const char* iface = gbinder_remote_request_interface(req);
+@@ -1011,6 +1043,7 @@ bluebinder_callbacks_transact(
+         if (ext_value)
+             local_ext_features_page_2_mask = strtoull(ext_value, 0, 16);
+         fprintf(stderr, "Got BLUEBINDER_LOCAL_EXT_FEATURES_PAGE_2_MASK 0x%llx\n", local_ext_features_page_2_mask);
++        parse_commands_mask(getenv("BLUEBINDER_LOCAL_COMMANDS_MASK"), local_commands_mask);
+         env_gotten = 1;
+     }
+ 
+@@ -1123,6 +1156,13 @@ bluebinder_callbacks_transact(
+                 }
+             }
+ 
++            // Command complete for HCI_Read_Local_Supported_Commands
++            if (packet[0] == HCI_EVENT_PKT && count >= 6 + SUPPORTED_COMMANDS_SIZE &&
++                packet[1] == 0x0e && ((packet[5] << 8) | packet[4]) == 0x1002) {
++                for (int l = 0; l < SUPPORTED_COMMANDS_SIZE; l++)
++                    packet[7+l] &= ~local_commands_mask[l];
++            }
++
+             if (!filter_acl_packet(proxy, packet, count + 1))
+                 dev_write_packet(proxy, packet, count + 1);
+ 
+-- 
+2.56.1
+
