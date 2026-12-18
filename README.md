@@ -27,6 +27,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Sensors | accelerometer, gyroscope, magnetometer/compass, light, proximity and screen orientation all deliver readings; auto-rotation works. Needs the sensorfw 0.15.3 hybris package (`scripts/sdk-build.sh sensors`): Android 16's sensor HAL is AIDL only, the stock 0.15.1 only speaks HIDL |
 | Bluetooth | works, tested with a paired device (2026-12-18); file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
 | GPS | tested outdoors (2026-12-18): 4 to 5 m accuracy, up to 54 satellites visible. Works with the stock `geoclue-provider-hybris-binder` 0.3.0, which already speaks the AIDL interface. The first fix without assistance data needs a clear view of the sky |
+| USB file transfer (MTP) | copying files in both directions works with a Linux PC (2026-12-18). Choose it in Settings > Connectivity > USB and unlock the phone; it can't be started while the phone is locked. If the phone was started with the cable plugged in, it stays on the debug network until the cable is replugged. Set up by `droid-config/sparse/etc/usb-moded/30-pdx234.ini` |
 
 ### Partly working
 
@@ -40,7 +41,6 @@ Checked on the test phone against every component the Xperia 1 V has.
 |---|---|
 | NFC | the NFC chip and its Android service are present, but the Sailfish NFC packages (nfcd) are not installed |
 | Fingerprint reader | the sensor is present (`/dev/esfp0`), but Sailfish has no fingerprint daemon for it |
-| USB modes (file transfer, charging only) | usb-moded is masked; the USB port is used for the debug network |
 
 ### Present but not tested yet
 
@@ -154,6 +154,7 @@ Outside this repo:
 - [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker works
 - [x] Wide camera (2026-12-18)
 - [x] GPS (2026-12-18), no changes needed
+- [x] USB file transfer (2026-12-18): usb-moded runs again, configured for the configfs gadget
 
 ## Notes
 
@@ -202,9 +203,12 @@ git submodule update --init --recursive
   successful. `fastboot set_active b` resets the counter. Once Android's init runs, mark the slot
   successful through the boot HAL (method 8 of `android.hardware.boot.IBootControl/default`, run with
   `service call` from inside an Android process's root); after that the phone no longer falls back.
-- Open: usb-moded's `developer_mode-android` profile drives the legacy `android_usb` sysfs, which GKI
-  does not have, so USB drops once usb-moded starts. `scripts/catch-debug.sh` masks usb-moded during
-  the init-debug telnet window (port 2323) and turns on a persistent journal.
+- usb-moded's stock profiles drive the legacy `android_usb` sysfs, which GKI does not have.
+  `30-pdx234.ini` names the configfs gadget instead (`configs/c.1`, `rndis.usb0`, interface `usb0`).
+  When the USB controller resets, `/sys/class/net/usb0` becomes a dangling link although the
+  interface works, and usb-moded then refuses to use it: `patches/usb-moded/0001` (built with
+  `scripts/sdk-build.sh usbmoded`). With the cable plugged in during startup, usb-moded's rescue
+  mode keeps USB networking (and telnet on port 2323) available while the phone is locked.
 - Android 10+ layout: the droid mounts (`system`, `vendor`, `odm`, `vendor_dlkm`, `system_ext`,
   `product`, `system_dlkm`) live in `super`. `droid-configs` now ships `dynparts-setup.py` and
   `droid-dynparts.service`, which map the active slot's partitions to `/dev/mapper/dynpart-*`, plus
