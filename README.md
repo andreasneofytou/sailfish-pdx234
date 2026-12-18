@@ -25,7 +25,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Charging and battery level | 500 mA from a computer; battery indicator shown |
 | Main back camera | picture in the Camera app |
 | Sensors | accelerometer, gyroscope, magnetometer/compass, light, proximity and screen orientation all deliver readings; auto-rotation works. Needs the sensorfw 0.15.3 hybris package (`scripts/sdk-build.sh sensors`): Android 16's sensor HAL is AIDL only, the stock 0.15.1 only speaks HIDL |
-| Bluetooth | adapter comes up and finds devices; pairing, audio and file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
+| Bluetooth | works, tested with a paired device (2026-12-18); file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
 
 ### Partly working
 
