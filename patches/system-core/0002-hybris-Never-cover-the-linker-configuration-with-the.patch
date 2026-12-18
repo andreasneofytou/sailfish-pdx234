@@ -1,0 +1,43 @@
+From 938c1ec9280ce27e98a6be54d66fd9c53e921d2b Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 14:04:58 +0200
+Subject: [PATCH] (hybris) Never cover the linker configuration with the empty
+ placeholder
+
+Seen once on pdx234: keystore2 could not link, init waited for it forever and Sailfish OS never finished booting.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I18c63bf17fede96e358acc4b44185368df68b9c0
+---
+ init/builtins.cpp | 15 +++++----------
+ 1 file changed, 5 insertions(+), 10 deletions(-)
+
+diff --git a/init/builtins.cpp b/init/builtins.cpp
+index 55d2c27..5896cff 100644
+--- a/init/builtins.cpp
++++ b/init/builtins.cpp
+@@ -1218,16 +1218,11 @@ static Result<void> GenerateLinkerConfiguration() {
+ }
+ 
+ static Result<void> MountLinkerConfigForDefaultNamespace() {
+-    // No need to mount linkerconfig for default mount namespace if the path does not exist (which
+-    // would mean it is already mounted)
+-    if (access("/linkerconfig/default", 0) != 0) {
+-        return {};
+-    }
+-
+-    if (mount("/linkerconfig/default", "/linkerconfig", nullptr, MS_BIND | MS_REC, nullptr) != 0) {
+-        return ErrnoError() << "Failed to mount linker configuration for default mount namespace.";
+-    }
+-
++    // (hybris) There is only one mount namespace here, so the configuration in /linkerconfig stays in
++    // use until perform_apex_config rewrites it. If the early bind mount of /linkerconfig/bootstrap is
++    // not in place, /linkerconfig/default is visible, and mounting it would cover the configuration
++    // with the empty placeholder from early-init. keystore2 then cannot link, and init waits for it
++    // forever before it would write a new configuration.
+     return {};
+ }
+ 
+-- 
+2.56.1
+
