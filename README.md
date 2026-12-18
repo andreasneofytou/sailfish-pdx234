@@ -32,7 +32,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 
 | Hardware | State |
 |---|---|
-| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (loudspeaker too, but PulseAudio crashed once when it was switched on right after the call connected; not found yet) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
+| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (loudspeaker too, but PulseAudio crashed once when it was switched on right after dialing; not reproduced. Its two crashes at every startup are fixed, they came from restarting the ADSP underneath it) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
 
 ### Missing
 
