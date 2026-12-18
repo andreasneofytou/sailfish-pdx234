@@ -12,6 +12,7 @@
 #   sensors   hybris-libsensorfw-qt5-binder from sensorfw $SENSORFW_TAG (see below)
 #   bluetooth bluebinder $BLUEBINDER_TAG plus patches/bluebinder
 #   callaudio audiosystem-passthrough $PASSTHROUGH_TAG plus patches/audiosystem-passthrough
+#   netd      packages/droid-netd-stub, needed for mobile data
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
 #   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
@@ -31,12 +32,13 @@ BLUEBINDER_TAG=1.0.22
 # The radio offers its call audio interface as AIDL only; the patch adds support for that.
 PASSTHROUGH_TAG=1.3.1
 PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
+PACKAGES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../packages" && pwd)
 DL=$HOME/hadk-downloads
 LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio netd gg version)
 
 run_step() {
     case "$1" in
@@ -108,6 +110,24 @@ run_step() {
             return 1
         fi
         ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/audiosystem-passthrough-*.rpm
+        ;;
+    netd)
+        # build_packages.sh takes the version from git, so the copy gets a repository of its own
+        src=$ANDROID_ROOT/hybris/mw/droid-netd-stub
+        mkdir -p "$src"
+        cp -r "$PACKAGES"/droid-netd-stub/. "$src"/
+        [ -d "$src/.git" ] || git -C "$src" init -q -b main
+        git -C "$src" add -A
+        git -C "$src" -c user.name=builder -c user.email=builder@localhost \
+            commit -q --allow-empty -m "droid-netd-stub"
+        git -C "$src" tag -f 1.0
+        cd "$ANDROID_ROOT"
+        if ! rpm/dhd/helpers/build_packages.sh --build=hybris/mw/droid-netd-stub \
+            --spec=rpm/droid-netd-stub.spec < /dev/null; then
+            tail -40 "$ANDROID_ROOT/hybris/mw/droid-netd-stub.log"
+            return 1
+        fi
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/droid-netd-stub-*.rpm
         ;;
     droid-hal|configs|mw|gg|version)
         cd "$ANDROID_ROOT"

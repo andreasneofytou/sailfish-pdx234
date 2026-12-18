@@ -1,0 +1,16 @@
+[Unit]
+Description=Minimal netd service for the Qualcomm modem data stack
+# netmgrd waits for this and the RIL in turn for netmgrd, so it has to be there early. The
+# binder device only appears once droid-hal-init has started: keep trying until then.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/droid-netd-stub
+User=nobody
+Restart=always
+RestartSec=1
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
