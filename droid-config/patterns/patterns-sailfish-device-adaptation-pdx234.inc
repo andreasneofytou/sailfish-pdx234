@@ -16,6 +16,8 @@ Requires: bluebinder
 
 # Telephony
 Requires: ofono-binder-plugin
+# Mobile data: netmgrd does not start without a netd service
+Requires: droid-netd-stub
 Requires: droid-hal-version-pdx234
 
 # Hybris packages
