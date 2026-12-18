@@ -9,6 +9,7 @@
 #   droid-hal build_packages.sh --droid-hal
 #   configs   build_packages.sh --configs
 #   mw        build_packages.sh --mw
+#   sensors   hybris-libsensorfw-qt5-binder from sensorfw $SENSORFW_TAG (see below)
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
 #   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
@@ -20,12 +21,15 @@ source ~/.hadk.env
 RELEASE=5.1.0.11
 TOOLING=SailfishOS-$RELEASE
 TARGET=$VENDOR-$DEVICE-$PORT_ARCH
+# Sailfish OS 5.1.0.11 ships sensorfw 0.15.1, which only speaks HIDL. Android 16's sensor HAL is
+# AIDL only, supported since 0.15.2. The stock sensor daemon stays, only the hybris part is built.
+SENSORFW_TAG=0.15.3
 DL=$HOME/hadk-downloads
 LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors gg version)
 
 run_step() {
     case "$1" in
@@ -57,6 +61,18 @@ run_step() {
         cd "$ANDROID_ROOT"
         RELEASE=$RELEASE EXTRA_NAME=${EXTRA_NAME:-} rpm/dhd/helpers/build_packages.sh --mic < /dev/null
         ls -la "$ANDROID_ROOT"/SailfishOS*-$DEVICE*/ 2>/dev/null || true
+        ;;
+    sensors)
+        src=$ANDROID_ROOT/hybris/mw/sensorfw
+        [ -d "$src" ] || git clone https://github.com/sailfishos/sensorfw.git "$src"
+        git -C "$src" checkout -q "$SENSORFW_TAG"
+        cd "$ANDROID_ROOT"
+        if ! rpm/dhd/helpers/build_packages.sh --build=hybris/mw/sensorfw \
+            --spec=rpm/sensorfw-qt5-binder.spec < /dev/null; then
+            tail -40 "$ANDROID_ROOT/hybris/mw/sensorfw.log"
+            return 1
+        fi
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/hybris-libsensorfw-qt5-binder-*.rpm
         ;;
     droid-hal|configs|mw|gg|version)
         cd "$ANDROID_ROOT"
