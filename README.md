@@ -32,7 +32,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Hardware | State |
 |---|---|
 | Back cameras | only the main lens: Sony exposes main, ultra-wide and telephoto as one logical camera, and the camera API that Sailfish uses cannot zoom below 1x to reach the ultra-wide |
-| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); not tested with a SIM yet |
+| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls and data not tested yet |
 
 ### Missing
 
@@ -149,7 +149,7 @@ Outside this repo:
   drew nothing from a computer. `patches/hybris-boot/0003` sets 500 mA in the boot image;
   `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
 - [x] Sensors and Bluetooth discovery (2026-12-18)
-- [x] ofono sees the modem (2026-12-18); calls, SMS and data need a SIM to test
+- [x] ofono sees the modem (2026-12-18); registers and SMS works; calls and data still to test
 - [ ] GPS, wide camera
 
 ## Notes
