@@ -26,6 +26,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Back cameras | main and ultra-wide lens, switched with the 1 and 0.7 buttons in the Camera app (2026-12-18). Sony exposes main, ultra-wide and telephoto as one logical camera and the camera API that Sailfish uses has no zoom below 1x, so `patches/droidmedia/0002` and `patches/frameworks-av/` add the wide lens as an extra camera at the lowest zoom ratio (0.68). The telephoto lens has no button of its own; whether zooming in reaches it is not checked |
 | Sensors | accelerometer, gyroscope, magnetometer/compass, light, proximity and screen orientation all deliver readings; auto-rotation works. Needs the sensorfw 0.15.3 hybris package (`scripts/sdk-build.sh sensors`): Android 16's sensor HAL is AIDL only, the stock 0.15.1 only speaks HIDL |
 | Bluetooth | works, tested with a paired device (2026-12-18); file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
+| GPS | tested outdoors (2026-12-18): 4 to 5 m accuracy, up to 54 satellites visible. Works with the stock `geoclue-provider-hybris-binder` 0.3.0, which already speaks the AIDL interface. The first fix without assistance data needs a clear view of the sky |
 
 ### Partly working
 
@@ -50,7 +51,6 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Microphone | `source.primary_input` in PulseAudio |
 | Earpiece, headphone jack | jack detected as an input device |
 | Vibration | Android vibrator service and the ngfd vibrator plugin |
-| GPS | Android location service and geoclue-provider-hybris |
 | microSD card | slot detected, no card inserted |
 | Camera button | listed among the hardware keys |
 | Notification LED | red, green and blue LED nodes |
@@ -153,7 +153,7 @@ Outside this repo:
 - [x] Sensors and Bluetooth discovery (2026-12-18)
 - [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker works
 - [x] Wide camera (2026-12-18)
-- [ ] GPS
+- [x] GPS (2026-12-18), no changes needed
 
 ## Notes
 
