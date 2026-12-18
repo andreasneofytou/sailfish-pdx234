@@ -9,6 +9,23 @@ getprop() {
 }
 has_card() { grep -q "\[" /proc/asound/cards 2>/dev/null; }
 
+# PulseAudio must not run while the ADSP restarts: Qualcomm's audio libraries crash it. Its user unit
+# only starts once this marker exists (pulseaudio.service.d/10-droid-sound-card.conf). Sessions that
+# are already up skipped it, so start it there. Runs on every way out, sound card or not.
+start_pulseaudio() {
+    touch /run/droid-sound-ready
+    for dir in /run/user/*; do
+        uid=${dir##*/}
+        [ -S "$dir/bus" ] || [ -S "$dir/dbus/user_bus_socket" ] || continue
+        user=$(getent passwd "$uid" | cut -d: -f1)
+        [ -n "$user" ] || continue
+        bus="unix:path=$dir/dbus/user_bus_socket"
+        [ -S "$dir/dbus/user_bus_socket" ] || bus="unix:path=$dir/bus"
+        su "$user" -s /bin/sh -c "XDG_RUNTIME_DIR=$dir DBUS_SESSION_BUS_ADDRESS=$bus systemctl --user start pulseaudio" || true
+    done
+}
+trap start_pulseaudio EXIT
+
 has_card && exit 0
 
 i=0
@@ -30,15 +47,4 @@ echo "Sound card registered"
 # The card registers before the ADSP can open audio graphs. A PulseAudio restarted within a few
 # seconds loads fine but then fails every stream with "graph open failed" (-131), so wait.
 sleep 15
-
-# PulseAudio may have started, and failed, before the card existed.
-for dir in /run/user/*; do
-    uid=${dir##*/}
-    [ -S "$dir/bus" ] || [ -S "$dir/dbus/user_bus_socket" ] || continue
-    user=$(getent passwd "$uid" | cut -d: -f1)
-    [ -n "$user" ] || continue
-    bus="unix:path=$dir/dbus/user_bus_socket"
-    [ -S "$dir/dbus/user_bus_socket" ] || bus="unix:path=$dir/bus"
-    su "$user" -s /bin/sh -c "XDG_RUNTIME_DIR=$dir DBUS_SESSION_BUS_ADDRESS=$bus systemctl --user reset-failed pulseaudio; XDG_RUNTIME_DIR=$dir DBUS_SESSION_BUS_ADDRESS=$bus systemctl --user restart pulseaudio" || true
-done
 exit 0
