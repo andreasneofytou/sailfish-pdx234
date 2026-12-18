@@ -12,6 +12,7 @@
 #   sensors   hybris-libsensorfw-qt5-binder from sensorfw $SENSORFW_TAG (see below)
 #   bluetooth bluebinder $BLUEBINDER_TAG plus patches/bluebinder
 #   callaudio audiosystem-passthrough $PASSTHROUGH_TAG plus patches/audiosystem-passthrough
+#   usbmoded  usb-moded $USB_MODED_TAG plus patches/usb-moded
 #   netd      packages/droid-netd-stub, needed for mobile data
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
@@ -31,6 +32,8 @@ SENSORFW_TAG=0.15.3
 BLUEBINDER_TAG=1.0.22
 # The radio offers its call audio interface as AIDL only; the patch adds support for that.
 PASSTHROUGH_TAG=1.3.1
+# The version in Sailfish OS 5.1.0.11. The patch makes USB networking work after a controller reset.
+USB_MODED_TAG=mer/0.86.0+mer69
 PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
 PACKAGES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../packages" && pwd)
 DL=$HOME/hadk-downloads
@@ -38,7 +41,7 @@ LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio netd gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded netd gg version)
 
 run_step() {
     case "$1" in
@@ -110,6 +113,21 @@ run_step() {
             return 1
         fi
         ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/audiosystem-passthrough-*.rpm
+        ;;
+    usbmoded)
+        src=$ANDROID_ROOT/hybris/mw/usb-moded
+        [ -d "$src" ] || git clone --recurse-submodules https://github.com/sailfishos/usb-moded.git "$src"
+        git -C "$src" checkout -q -B pdx234 "$USB_MODED_TAG"
+        git -C "$src" submodule update --init
+        git -C "$src" -c user.name=builder -c user.email=builder@localhost \
+            am "$PATCHES"/usb-moded/*.patch
+        cd "$ANDROID_ROOT"
+        if ! rpm/dhd/helpers/build_packages.sh --build=hybris/mw/usb-moded \
+            --spec=rpm/usb-moded.spec < /dev/null; then
+            tail -40 "$ANDROID_ROOT/hybris/mw/usb-moded.log"
+            return 1
+        fi
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/usb-moded-*.rpm
         ;;
     netd)
         # build_packages.sh takes the version from git, so the copy gets a repository of its own

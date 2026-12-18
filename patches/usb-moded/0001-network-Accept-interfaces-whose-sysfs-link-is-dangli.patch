@@ -1,0 +1,34 @@
+From 90b740600670b9a7a0021a1e84c6cee8613ea6c1 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 18:08:35 +0200
+Subject: [PATCH] network: Accept interfaces whose sysfs link is dangling
+
+After a usb controller reset the gadget device is registered again, and the
+network device directory of an already registered rndis function is gone. The
+/sys/class/net symlink then points nowhere, but the interface is usable.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/usb_moded-network.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/usb_moded-network.c b/src/usb_moded-network.c
+index ab4791e..8aeafdc 100644
+--- a/src/usb_moded-network.c
++++ b/src/usb_moded-network.c
+@@ -807,7 +807,11 @@ network_interface_exists(char *interface)
+     {
+         char path[PATH_MAX];
+         snprintf(path, sizeof path, "/sys/class/net/%s", interface);
+-        ack = (access(path, F_OK) == 0);
++        /* Do not follow the symlink: when the usb controller is reset,
++         * the gadget device directory it points to gets recreated without
++         * the network device, although the interface itself still works. */
++        struct stat st;
++        ack = (lstat(path, &st) == 0);
+     }
+ 
+     return ack;
+-- 
+2.56.1
+

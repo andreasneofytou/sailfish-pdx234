@@ -31,7 +31,7 @@ for dir in "$HERE"/patches/*/; do
         system-core) repo_path="$ROOT/system/core" ;;
         frameworks-av) repo_path="$ROOT/frameworks/av" ;;
         # Applied by sdk-build.sh, these are built in the Sailfish SDK
-        bluebinder|audiosystem-passthrough) continue ;;
+        bluebinder|audiosystem-passthrough|usb-moded) continue ;;
         system-apex) repo_path="$ROOT/system/apex" ;;
         *) echo "Unknown patch folder $name" >&2; exit 1 ;;
     esac
