@@ -31,7 +31,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 
 | Hardware | State |
 |---|---|
-| Back cameras | only the main lens: Sony exposes main, ultra-wide and telephoto as one logical camera, and the camera API that Sailfish uses cannot zoom below 1x to reach the ultra-wide |
+| Back cameras | the main lens works. The ultra-wide lens opens as a second rear camera and delivers frames (2026-12-18, test program; not yet tried in the Camera app). Sony exposes main, ultra-wide and telephoto as one logical camera and the camera API that Sailfish uses has no zoom below 1x, so `patches/droidmedia/0002` and `patches/frameworks-av/` add the wide lens as an extra camera at the lowest zoom ratio (0.68). No separate telephoto button |
 | Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (loudspeaker too, but PulseAudio crashed once when it was switched on right after the call connected; not found yet) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
 
 ### Missing
@@ -94,7 +94,8 @@ has not been rebuilt with the new packages yet.
 - `packages/droid-netd-stub/`: stands in for Android's netd so that the modem data stack starts
 - `patches/audiosystem-passthrough/`: call audio through the AIDL IQcRilAudio service
 - `patches/bluebinder/`: lets bluebinder hide commands the Bluetooth firmware wrongly claims to support
-- `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master
+- `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master; the second patch lists the ultra-wide lens as an extra camera
+- `patches/frameworks-av/`: camera service support for opening a logical camera below 1x zoom, used by that droidmedia patch
 - `droid-config/`: the `droid-config-pdx234` packaging (patterns, spec, and the `sparse/` files
   installed on the phone: systemd units, udev rules and the Android init overrides). It goes to
   `$ANDROID_ROOT/hybris/droid-configs`, with
@@ -152,7 +153,8 @@ Outside this repo:
   `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
 - [x] Sensors and Bluetooth discovery (2026-12-18)
 - [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker works
-- [ ] GPS, wide camera
+- [ ] Wide camera: built and delivering frames, to be confirmed in the Camera app
+- [ ] GPS
 
 ## Notes
 

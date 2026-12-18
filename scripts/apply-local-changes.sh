@@ -29,15 +29,20 @@ for dir in "$HERE"/patches/*/; do
         droidmedia) repo_path="$ROOT/external/droidmedia" ;;
         dhd) repo_path="$ROOT/rpm/dhd" ;;
         system-core) repo_path="$ROOT/system/core" ;;
+        frameworks-av) repo_path="$ROOT/frameworks/av" ;;
+        # Applied by sdk-build.sh, these are built in the Sailfish SDK
+        bluebinder|audiosystem-passthrough) continue ;;
         system-apex) repo_path="$ROOT/system/apex" ;;
         *) echo "Unknown patch folder $name" >&2; exit 1 ;;
     esac
     for p in "$dir"*.patch; do
-        subject="$(sed -n 's/^Subject: \[PATCH\] //p' "$p")"
-        if git -C "$repo_path" log --format=%s | grep -qxF "$subject"; then
+        subject="$(git mailinfo -b /dev/null /dev/null < "$p" | sed -n 's/^Subject: //p')"
+        # No grep -q: it stops reading early, git log then dies of SIGPIPE and pipefail makes the
+        # check fail although the patch is there.
+        if git -C "$repo_path" log --format=%s | grep -xF "$subject" >/dev/null; then
             echo "already applied: $subject"
         else
-            git -C "$repo_path" am "$p"
+            git -C "$repo_path" am --keep-non-patch "$p"
         fi
     done
 done

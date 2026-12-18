@@ -1,0 +1,120 @@
+From 373282254bb541d85d3b48d1a313bc39fed2f06b Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 13:26:47 +0200
+Subject: [PATCH] (hybris) Camera API 1: Add a base zoom ratio parameter
+
+Lets droidmedia open a logical camera on its ultra-wide lens through ANDROID_CONTROL_ZOOM_RATIO.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: If15f0e5b67e93987e2328de68604b7664bdbf157
+---
+ .../api1/client2/Parameters.cpp               | 31 +++++++++++++++++++
+ .../api1/client2/Parameters.h                 |  8 +++++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/services/camera/libcameraservice/api1/client2/Parameters.cpp b/services/camera/libcameraservice/api1/client2/Parameters.cpp
+index ad0382a..a0bf2cb 100644
+--- a/services/camera/libcameraservice/api1/client2/Parameters.cpp
++++ b/services/camera/libcameraservice/api1/client2/Parameters.cpp
+@@ -39,6 +39,8 @@ namespace camera2 {
+ 
+ using android::camera3::CAMERA_TEMPLATE_PREVIEW;
+ 
++const char Parameters::KEY_BASE_ZOOM_RATIO[] = "hybris-base-zoom-ratio";
++
+ Parameters::Parameters(int cameraId,
+         int cameraFacing) :
+         cameraId(cameraId),
+@@ -899,6 +901,7 @@ status_t Parameters::initialize(CameraDeviceBase *device) {
+ 
+     zoom = 0;
+     zoomAvailable = false;
++    baseZoomRatio = 1.f;
+     camera_metadata_ro_entry_t maxDigitalZoom =
+         staticInfo(ANDROID_SCALER_AVAILABLE_MAX_DIGITAL_ZOOM, /*minCount*/1, /*maxCount*/1);
+     if (!maxDigitalZoom.count) return NO_INIT;
+@@ -2045,6 +2048,18 @@ status_t Parameters::set(const String8& paramString) {
+         }
+     }
+ 
++    if (newParams.get(KEY_BASE_ZOOM_RATIO) != NULL) {
++        validatedParams.baseZoomRatio = newParams.getFloat(KEY_BASE_ZOOM_RATIO);
++        camera_metadata_ro_entry_t range =
++            staticInfo(ANDROID_CONTROL_ZOOM_RATIO_RANGE, 2, 2, /*required*/false);
++        if (validatedParams.baseZoomRatio > 1.f || range.count != 2 ||
++                validatedParams.baseZoomRatio < range.data.f[0]) {
++            ALOGE("%s: Requested base zoom ratio %f is not supported",
++                    __FUNCTION__, validatedParams.baseZoomRatio);
++            return BAD_VALUE;
++        }
++    }
++
+     // VIDEO_SIZE
+     newParams.getVideoSize(&validatedParams.videoWidth,
+             &validatedParams.videoHeight);
+@@ -2399,6 +2414,12 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
+             reqCropRegion, 4);
+     if (res != OK) return res;
+ 
++    if (baseZoomRatio < 1.f) {
++        float reqZoomRatio = baseZoomRatio * calculateZoomLevelRatio();
++        res = request->update(ANDROID_CONTROL_ZOOM_RATIO, &reqZoomRatio, 1);
++        if (res != OK) return res;
++    }
++
+     uint8_t reqVstabMode = videoStabilization ? videoStabilizationOnSupported ?
+             ANDROID_CONTROL_VIDEO_STABILIZATION_MODE_ON :
+                     ANDROID_CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION :
+@@ -3278,6 +3299,12 @@ Vector<Parameters::Size> Parameters::getPreferredVideoSizes() const {
+             HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED);
+ }
+ 
++float Parameters::calculateZoomLevelRatio() const {
++    camera_metadata_ro_entry_t maxDigitalZoom =
++            staticInfo(ANDROID_SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
++    return 1 + (maxDigitalZoom.data.f[0] - 1) / (NUM_ZOOM_STEPS-1) * zoom;
++}
++
+ Parameters::CropRegion Parameters::calculateCropRegion(bool previewOnly) const {
+ 
+     float zoomLeft, zoomTop, zoomWidth, zoomHeight;
+@@ -3297,6 +3324,10 @@ Parameters::CropRegion Parameters::calculateCropRegion(bool previewOnly) const {
+         "Zoom ratio calculated out of bounds. Expected 1 - %f, actual: %f",
+         maxDigitalZoom.data.f[0], zoomRatio);
+ 
++    // ANDROID_CONTROL_ZOOM_RATIO does the zooming then, the crop region has to
++    // stay at the full field of view.
++    if (baseZoomRatio < 1.f) zoomRatio = 1.f;
++
+     ALOGV("Zoom maxDigital=%f, increment=%f, ratio=%f, previewWidth=%d, "
+           "previewHeight=%d, activeWidth=%d, activeHeight=%d",
+           maxDigitalZoom.data.f[0], zoomIncrement, zoomRatio, previewWidth,
+diff --git a/services/camera/libcameraservice/api1/client2/Parameters.h b/services/camera/libcameraservice/api1/client2/Parameters.h
+index 2bd3d43..5e164ed 100644
+--- a/services/camera/libcameraservice/api1/client2/Parameters.h
++++ b/services/camera/libcameraservice/api1/client2/Parameters.h
+@@ -141,6 +141,9 @@ struct Parameters {
+ 
+     int zoom;
+     bool zoomAvailable;
++    // (hybris) Zoom ratio that zoom level 0 stands for. Below 1 it selects the
++    // ultra-wide lens of a logical camera through ANDROID_CONTROL_ZOOM_RATIO.
++    float baseZoomRatio;
+ 
+     int videoWidth, videoHeight, videoFormat;
+     android_dataspace videoDataSpace;
+@@ -322,6 +325,11 @@ struct Parameters {
+     };
+     CropRegion calculateCropRegion(bool previewOnly) const;
+ 
++    // (hybris) Set by droidmedia, see baseZoomRatio
++    static const char KEY_BASE_ZOOM_RATIO[];
++    // Digital zoom ratio of the current zoom level, relative to level 0
++    float calculateZoomLevelRatio() const;
++
+     // Calculate the field of view of the high-resolution JPEG capture
+     status_t calculatePictureFovs(float *horizFov, float *vertFov) const;
+ 
+-- 
+2.56.1
+

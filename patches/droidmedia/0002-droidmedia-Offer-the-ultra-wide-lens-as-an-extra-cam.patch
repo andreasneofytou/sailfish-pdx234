@@ -1,0 +1,160 @@
+From 3f7926989469e03b90fc05cfe54c9834b2548092 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 13:26:47 +0200
+Subject: [PATCH] droidmedia: Offer the ultra-wide lens as an extra camera
+
+Camera API 1 has no zoom ratio below 1, where logical cameras switch to the ultra-wide lens. List such a lens as another back camera and ask the patched camera service for its zoom ratio on connect.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ie7a30228c659a5889624cee215f2fc79dc92adf2
+---
+ droidmediacamera.cpp | 103 ++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 102 insertions(+), 1 deletion(-)
+
+diff --git a/droidmediacamera.cpp b/droidmediacamera.cpp
+index 658bb36..8cfd970 100644
+--- a/droidmediacamera.cpp
++++ b/droidmediacamera.cpp
+@@ -25,6 +25,9 @@
+ #include <string>
+ #include <camera/Camera.h>
+ #include <camera/CameraParameters.h>
++#if ANDROID_MAJOR >= 16
++#include <camera/CameraMetadata.h>
++#endif
+ #include <android/log.h>
+ #if ANDROID_MAJOR > 5 || (ANDROID_MAJOR == 5 && ANDROID_MINOR >= 1)
+ #include <binder/Binder.h>
+@@ -317,7 +320,7 @@ DroidMediaBufferQueue *droid_media_camera_get_recording_buffer_queue (DroidMedia
+   return camera->m_recording_queue.get();
+ }
+ 
+-int droid_media_camera_get_number_of_cameras()
++static int get_number_of_android_cameras()
+ {
+ #if ANDROID_MAJOR >= 15
+     android::content::AttributionSourceState clientAttribution;
+@@ -332,8 +335,87 @@ int droid_media_camera_get_number_of_cameras()
+ #endif
+ }
+ 
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++// Lowest zoom ratio of a camera. Logical cameras with an ultra-wide lens go
++// below 1.
++static float get_min_zoom_ratio(int camera_number)
++{
++    android::sp<android::IBinder> binder =
++            android::defaultServiceManager()->checkService(android::String16("media.camera"));
++    android::sp<android::hardware::ICameraService> service =
++            android::interface_cast<android::hardware::ICameraService>(binder);
++    if (service == NULL) {
++        return 1.0f;
++    }
++
++    android::content::AttributionSourceState clientAttribution;
++    clientAttribution.uid = android::hardware::ICameraService::USE_CALLING_UID;
++    clientAttribution.pid = android::hardware::ICameraService::USE_CALLING_PID;
++    clientAttribution.deviceId = android::kDefaultDeviceId;
++    clientAttribution.packageName = "droidmedia";
++
++    android::CameraMetadata metadata;
++    android::binder::Status status = service->getCameraCharacteristics(
++            std::to_string(camera_number), __ANDROID_API_FUTURE__,
++            android::CameraCompatibilityInfo(), clientAttribution, 0, &metadata);
++    if (!status.isOk()) {
++        ALOGW("No characteristics for camera %d: %s", camera_number,
++              status.toString8().c_str());
++        return 1.0f;
++    }
++
++    camera_metadata_entry_t entry = metadata.find(ANDROID_CONTROL_ZOOM_RATIO_RANGE);
++    float ratio = entry.count == 2 ? entry.data.f[0] : 1.0f;
++    ALOGI("Camera %d minimum zoom ratio %f", camera_number, ratio);
++    return ratio;
++}
++#endif
++
++// Camera API 1 offers no way to zoom out below 1, which is where logical
++// cameras switch to their ultra-wide lens. Such a lens is offered as an extra
++// camera, numbered after the real ones. Returns the number of the real camera.
++static int resolve_wide_camera(int camera_number, int android_cameras, float *min_zoom_ratio)
++{
++#if ANDROID_MAJOR >= 16 && (defined(LEGACY_ANDROID_16_REVISION) && LEGACY_ANDROID_16_REVISION >= 4)
++    int next = android_cameras;
++    for (int i = 0; i < android_cameras; i++) {
++        float ratio = get_min_zoom_ratio(i);
++        if (ratio < 0.95f && next++ == camera_number) {
++            *min_zoom_ratio = ratio;
++            return i;
++        }
++    }
++#else
++    (void)camera_number;
++    (void)android_cameras;
++    (void)min_zoom_ratio;
++#endif
++    return -1;
++}
++
++int droid_media_camera_get_number_of_cameras()
++{
++    int android_cameras = get_number_of_android_cameras();
++    int count = android_cameras;
++    float ratio;
++
++    while (resolve_wide_camera(count, android_cameras, &ratio) >= 0) {
++        count++;
++    }
++    return count;
++}
++
+ bool droid_media_camera_get_info(DroidMediaCameraInfo *info, int camera_number)
+ {
++    int android_cameras = get_number_of_android_cameras();
++    if (camera_number >= android_cameras) {
++        float ratio;
++        camera_number = resolve_wide_camera(camera_number, android_cameras, &ratio);
++        if (camera_number < 0) {
++            return false;
++        }
++    }
++
+     android::CameraInfo inf;
+ 
+ #if ANDROID_MAJOR >= 15
+@@ -503,6 +585,16 @@ DroidMediaCamera *droid_media_camera_connect(int camera_number)
+         return NULL;
+     }
+ 
++    float base_zoom_ratio = 1.0f;
++    int android_cameras = get_number_of_android_cameras();
++    if (camera_number >= android_cameras) {
++        camera_number = resolve_wide_camera(camera_number, android_cameras, &base_zoom_ratio);
++        if (camera_number < 0) {
++            ALOGE("No such camera");
++            return NULL;
++        }
++    }
++
+     DroidMediaCamera *cam = new DroidMediaCamera;
+     if (!cam) {
+         ALOGE("Failed to allocate DroidMediaCamera");
+@@ -567,6 +659,15 @@ DroidMediaCamera *droid_media_camera_connect(int camera_number)
+         return NULL;
+     }
+ 
++    if (base_zoom_ratio < 1.0f) {
++        // Understood by the patched camera service in minimediaservice
++        android::CameraParameters params(cam->m_camera->getParameters());
++        params.setFloat("hybris-base-zoom-ratio", base_zoom_ratio);
++        if (cam->m_camera->setParameters(params.flatten()) != android::NO_ERROR) {
++            ALOGW("Failed to select the ultra-wide lens");
++        }
++    }
++
+     cam->m_queue = queue;
+     cam->m_queue->attachToCameraPreview(cam->m_camera);
+ 
+-- 
+2.56.1
+
