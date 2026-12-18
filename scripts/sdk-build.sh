@@ -11,6 +11,7 @@
 #   mw        build_packages.sh --mw
 #   sensors   hybris-libsensorfw-qt5-binder from sensorfw $SENSORFW_TAG (see below)
 #   bluetooth bluebinder $BLUEBINDER_TAG plus patches/bluebinder
+#   callaudio audiosystem-passthrough $PASSTHROUGH_TAG plus patches/audiosystem-passthrough
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
 #   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
@@ -27,13 +28,15 @@ TARGET=$VENDOR-$DEVICE-$PORT_ARCH
 SENSORFW_TAG=0.15.3
 # The WCN785x Bluetooth firmware advertises a command it rejects; the patch lets bluebinder hide it.
 BLUEBINDER_TAG=1.0.22
+# The radio offers its call audio interface as AIDL only; the patch adds support for that.
+PASSTHROUGH_TAG=1.3.1
 PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
 DL=$HOME/hadk-downloads
 LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio gg version)
 
 run_step() {
     case "$1" in
@@ -91,6 +94,20 @@ run_step() {
             return 1
         fi
         ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/bluebinder-*.rpm
+        ;;
+    callaudio)
+        src=$ANDROID_ROOT/hybris/mw/audiosystem-passthrough
+        [ -d "$src" ] || git clone https://github.com/mer-hybris/audiosystem-passthrough.git "$src"
+        git -C "$src" checkout -q -B pdx234 "$PASSTHROUGH_TAG"
+        git -C "$src" -c user.name=builder -c user.email=builder@localhost \
+            am "$PATCHES"/audiosystem-passthrough/*.patch
+        cd "$ANDROID_ROOT"
+        if ! rpm/dhd/helpers/build_packages.sh --build=hybris/mw/audiosystem-passthrough \
+            --spec=rpm/audiosystem-passthrough.spec < /dev/null; then
+            tail -40 "$ANDROID_ROOT/hybris/mw/audiosystem-passthrough.log"
+            return 1
+        fi
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/audiosystem-passthrough-*.rpm
         ;;
     droid-hal|configs|mw|gg|version)
         cd "$ANDROID_ROOT"

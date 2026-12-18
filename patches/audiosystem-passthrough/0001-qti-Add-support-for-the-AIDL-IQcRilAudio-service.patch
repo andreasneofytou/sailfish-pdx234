@@ -1,0 +1,498 @@
+From 3d8310d072d082403bf649b05663233a69d739a0 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 12:58:10 +0200
+Subject: [PATCH] qti: Add support for the AIDL IQcRilAudio service
+
+Newer Qualcomm devices only offer vendor.qti.hardware.radio.am.IQcRilAudio
+as AIDL on /dev/binder. Without a registered client the audio HAL never
+gets vsid and call_state, and voice calls have no audio.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Makefile                         |   2 +-
+ README.md                        |   3 +
+ rpm/audiosystem-passthrough.spec |   2 +-
+ src/common.h                     |   1 +
+ src/impl-qti-aidl.c              | 363 +++++++++++++++++++++++++++++++
+ src/impl.h                       |  14 ++
+ src/passthrough-helper.c         |   3 +-
+ 7 files changed, 385 insertions(+), 3 deletions(-)
+ create mode 100644 src/impl-qti-aidl.c
+
+diff --git a/Makefile b/Makefile
+index 93ee543..68ba469 100644
+--- a/Makefile
++++ b/Makefile
+@@ -13,7 +13,7 @@ LIBDIR ?= /usr/lib
+ 
+ EXE = audiosystem-passthrough
+ 
+-SRC = passthrough-helper.c impl-af.c impl-qti.c impl-hw2_0.c dbus-comms.c
++SRC = passthrough-helper.c impl-af.c impl-qti.c impl-qti-aidl.c impl-hw2_0.c dbus-comms.c
+ 
+ all: $(EXE) pkgconfig
+ 
+diff --git a/README.md b/README.md
+index f86d8b4..cfccb2e 100644
+--- a/README.md
++++ b/README.md
+@@ -16,6 +16,9 @@ Features and command line arguments
+    * Devices which use vendor.qti.hardware.radio.am@1.0::IQcRilAudioCallback
+      or vendor.qti.qcril.am@1.0::IQcRilAudioCallback hidl service for
+      setting voice call related parameters.
++ * qti_aidl - IQcRilAudio
++   * Devices which only have the AIDL service vendor.qti.hardware.radio.am.IQcRilAudio
++     (on /dev/binder). Not autodetected, set AUDIOSYSTEM_PASSTHROUGH_TYPE=qti_aidl.
+  * hw2_0 - android.hardware.audio@2.0
+    * Devices which use android.hardware.audio@2.0::IDevicesFactory/default and
+      android.hardware.audio@2.0::IDevice services for setting voice call
+diff --git a/rpm/audiosystem-passthrough.spec b/rpm/audiosystem-passthrough.spec
+index e19244b..cdb36cb 100644
+--- a/rpm/audiosystem-passthrough.spec
++++ b/rpm/audiosystem-passthrough.spec
+@@ -10,7 +10,7 @@ Source2:    audiosystem-passthrough-dummy-hw2_0.service
+ BuildRequires:  automake
+ BuildRequires:  libtool
+ BuildRequires:  libtool-ltdl-devel
+-BuildRequires:  pkgconfig(libgbinder) >= 1.0.32
++BuildRequires:  pkgconfig(libgbinder) >= 1.1.40
+ BuildRequires:  pkgconfig(glib-2.0)
+ BuildRequires:  pkgconfig(gio-2.0)
+ BuildRequires:  pkgconfig(systemd)
+diff --git a/src/common.h b/src/common.h
+index f094f71..1a4420b 100644
+--- a/src/common.h
++++ b/src/common.h
+@@ -46,6 +46,7 @@
+ #define AUDIOSYSTEM_PASSTHROUGH_SET_PARAMETERS  "set_parameters"
+ 
+ #define AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI    "qti"
++#define AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI_AIDL "qti_aidl"
+ #define AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_AF     "af"
+ #define AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_HW2_0  "hw2_0"
+ 
+diff --git a/src/impl-qti-aidl.c b/src/impl-qti-aidl.c
+new file mode 100644
+index 0000000..018ceb2
+--- /dev/null
++++ b/src/impl-qti-aidl.c
+@@ -0,0 +1,363 @@
++/*
++ * Copyright (C) 2026 Andreas Neofytou
++ *
++ * You may use this file under the terms of BSD license as follows:
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ *   1. Redistributions of source code must retain the above copyright
++ *      notice, this list of conditions and the following disclaimer.
++ *   2. Redistributions in binary form must reproduce the above copyright
++ *      notice, this list of conditions and the following disclaimer in the
++ *      documentation and/or other materials provided with the distribution.
++ *   3. Neither the names of the copyright holders nor the names of its
++ *      contributors may be used to endorse or promote products derived from
++ *      this software without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS
++ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
++ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
++ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
++ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
++ * THE POSSIBILITY OF SUCH DAMAGE.
++ */
++
++/*
++ * AIDL variant of the qti type, for devices where the radio only offers
++ * vendor.qti.hardware.radio.am.IQcRilAudio/slotN on /dev/binder. Unlike in
++ * HIDL the requests are oneway and answered through a separate object:
++ *
++ * interface IQcRilAudio {
++ *     IQcRilAudioResponse setRequestInterface(IQcRilAudioRequest request);
++ *     oneway void setError(AudioError error);
++ * }
++ * oneway interface IQcRilAudioRequest {
++ *     void queryParameters(int token, String params);
++ *     void setParameters(int token, String params);
++ * }
++ * oneway interface IQcRilAudioResponse {
++ *     void queryParametersResponse(int token, String params);
++ *     void setParametersResponse(int token, AudioError error);
++ * }
++ */
++
++#include <gbinder.h>
++#include <glib-unix.h>
++
++#include "common.h"
++#include "impl.h"
++#include "logging.h"
++#include "dbus-comms.h"
++
++#define QCRIL_AIDL(x)           "vendor.qti.hardware.radio.am." x
++#define QCRIL_AUDIO             QCRIL_AIDL("IQcRilAudio")
++#define QCRIL_AUDIO_REQUEST     QCRIL_AIDL("IQcRilAudioRequest")
++#define QCRIL_AUDIO_RESPONSE    QCRIL_AIDL("IQcRilAudioResponse")
++
++#define SLOT_COUNT              (2)
++
++enum qcril_audio_methods {
++    QCRIL_AUDIO_SET_REQUEST_INTERFACE = GBINDER_FIRST_CALL_TRANSACTION,
++};
++
++/* The request and the response interface use the same order */
++enum qcril_audio_parameter_methods {
++    QCRIL_AUDIO_QUERY_PARAMETERS = GBINDER_FIRST_CALL_TRANSACTION,
++    QCRIL_AUDIO_SET_PARAMETERS
++};
++
++enum qcril_audio_error {
++    AUDIO_STATUS_OK = 0,
++    AUDIO_GENERIC_FAILURE = -1
++};
++
++typedef struct qti_aidl_app QtiAidlApp;
++
++typedef struct am_slot {
++    QtiAidlApp *app;
++    gchar *fqname;
++    GBinderLocalObject *local;
++    GBinderRemoteObject *remote;
++    GBinderClient *response;
++    gulong wait_id;
++    gulong death_id;
++} AmSlot;
++
++struct qti_aidl_app {
++    const AppConfig *config;
++    GBinderServiceManager *sm;
++    DBusComms *dbus;
++    AmSlot slots[SLOT_COUNT];
++};
++
++static QtiAidlApp _app;
++
++static void
++am_slot_disconnect(
++        AmSlot *am)
++{
++    if (am->response) {
++        gbinder_client_unref(am->response);
++        am->response = NULL;
++    }
++    if (am->local) {
++        gbinder_local_object_drop(am->local);
++        am->local = NULL;
++    }
++    if (am->remote) {
++        gbinder_remote_object_remove_handler(am->remote, am->death_id);
++        gbinder_remote_object_unref(am->remote);
++        am->remote = NULL;
++        am->death_id = 0;
++    }
++}
++
++static GBinderLocalReply*
++am_slot_request(
++        GBinderLocalObject *obj,
++        GBinderRemoteRequest *req,
++        guint code,
++        guint flags,
++        int *status,
++        void *user_data)
++{
++    AmSlot *am = user_data;
++    const char *iface = gbinder_remote_request_interface(req);
++    GBinderLocalRequest *resp;
++    GBinderReader reader;
++    gint32 token = 0;
++    char *str;
++
++    if (g_strcmp0(iface, QCRIL_AUDIO_REQUEST) ||
++        (code != QCRIL_AUDIO_QUERY_PARAMETERS && code != QCRIL_AUDIO_SET_PARAMETERS)) {
++        ERR("Unexpected request %s %u", iface, code);
++        *status = GBINDER_STATUS_FAILED;
++        return NULL;
++    }
++
++    *status = GBINDER_STATUS_OK;
++    gbinder_remote_request_init_reader(req, &reader);
++    if (!gbinder_reader_read_int32(&reader, &token) ||
++        !(str = gbinder_reader_read_string16(&reader))) {
++        ERR("Failed to parse request %u", code);
++        return NULL;
++    }
++
++    /* The response interface only arrives with the setRequestInterface reply */
++    resp = am->response ? gbinder_client_new_request(am->response) : NULL;
++    if (resp)
++        gbinder_local_request_append_int32(resp, token);
++
++    if (code == QCRIL_AUDIO_SET_PARAMETERS) {
++        gint32 result = 0;
++
++        DBG("%s setParameters %s", am->fqname, str);
++        if (!am->app->config->dummy_mode)
++            result = dbus_comms_set_parameters(am->app->dbus, str);
++        if (resp)
++            gbinder_local_request_append_int32(resp, result ?
++                AUDIO_GENERIC_FAILURE : AUDIO_STATUS_OK);
++    } else {
++        gchar *result = NULL;
++
++        DBG("%s queryParameters %s", am->fqname, str);
++        if (!am->app->config->dummy_mode)
++            dbus_comms_get_parameters(am->app->dbus, str, &result);
++        if (resp)
++            gbinder_local_request_append_string16(resp, result ? result : "");
++        g_free(result);
++    }
++
++    if (resp) {
++        gbinder_client_transact(am->response, code, GBINDER_TX_FLAG_ONEWAY,
++            resp, NULL, NULL, NULL);
++        gbinder_local_request_unref(resp);
++    }
++    g_free(str);
++
++    return NULL;
++}
++
++static void
++am_slot_registration_handler(
++        GBinderServiceManager *sm,
++        const char *name,
++        void *user_data);
++
++static void
++am_slot_wait(
++        AmSlot *am)
++{
++    if (!am->wait_id)
++        am->wait_id = gbinder_servicemanager_add_registration_handler(am->app->sm,
++            am->fqname, am_slot_registration_handler, am);
++}
++
++static void
++am_slot_died(
++        GBinderRemoteObject *obj,
++        void *user_data)
++{
++    AmSlot *am = user_data;
++
++    DBG("%s has died", am->fqname);
++    am_slot_disconnect(am);
++    am_slot_wait(am);
++}
++
++static gboolean
++am_slot_connect(
++        AmSlot *am)
++{
++    GBinderClient *client;
++    GBinderLocalRequest *req;
++    GBinderRemoteReply *reply;
++    GBinderRemoteObject *remote;
++    GBinderReader reader;
++    gint32 exception = -1;
++    int status = 0;
++
++    /* auto-released reference */
++    remote = gbinder_servicemanager_get_service_sync(am->app->sm, am->fqname, &status);
++    if (!remote)
++        return FALSE;
++
++    am->remote = gbinder_remote_object_ref(remote);
++    am->death_id = gbinder_remote_object_add_death_handler(am->remote, am_slot_died, am);
++    am->local = gbinder_servicemanager_new_local_object(am->app->sm,
++        QCRIL_AUDIO_REQUEST, am_slot_request, am);
++    gbinder_local_object_set_stability(am->local, GBINDER_STABILITY_VINTF);
++
++    client = gbinder_client_new(am->remote, QCRIL_AUDIO);
++    req = gbinder_client_new_request(client);
++    gbinder_local_request_append_local_object(req, am->local);
++    reply = gbinder_client_transact_sync_reply(client,
++        QCRIL_AUDIO_SET_REQUEST_INTERFACE, req, &status);
++    gbinder_local_request_unref(req);
++    gbinder_client_unref(client);
++
++    if (reply) {
++        gbinder_remote_reply_init_reader(reply, &reader);
++        if (gbinder_reader_read_int32(&reader, &exception) && !exception) {
++            GBinderRemoteObject *response = gbinder_reader_read_object(&reader);
++
++            if (response) {
++                am->response = gbinder_client_new(response, QCRIL_AUDIO_RESPONSE);
++                gbinder_remote_object_unref(response);
++            }
++        }
++        gbinder_remote_reply_unref(reply);
++    }
++
++    if (am->response)
++        DBG("Connected to %s", am->fqname);
++    else
++        ERR("%s setRequestInterface failed, status %d exception %d",
++            am->fqname, status, exception);
++
++    return TRUE;
++}
++
++static void
++am_slot_registration_handler(
++        GBinderServiceManager *sm,
++        const char *name,
++        void *user_data)
++{
++    AmSlot *am = user_data;
++
++    if (!g_strcmp0(name, am->fqname) && !am->remote && am_slot_connect(am)) {
++        gbinder_servicemanager_remove_handler(sm, am->wait_id);
++        am->wait_id = 0;
++    }
++}
++
++static void
++app_connect_all(
++        QtiAidlApp *app)
++{
++    guint i;
++
++    for (i = 0; i < SLOT_COUNT; i++) {
++        AmSlot *am = &app->slots[i];
++
++        if (!am->remote && !am_slot_connect(am)) {
++            DBG("Waiting for %s", am->fqname);
++            am_slot_wait(am);
++        }
++    }
++}
++
++static void
++dbus_connected_cb(
++        DBusComms *c,
++        gboolean connected,
++        void *userdata)
++{
++    if (connected) {
++        DBG("DBus up, connect clients");
++        app_connect_all(userdata);
++    }
++}
++
++gboolean
++app_qti_aidl_init(
++        GMainLoop *mainloop,
++        const AppConfig *config)
++{
++    guint i;
++
++    memset(&_app, 0, sizeof(_app));
++    _app.config = config;
++    _app.sm = gbinder_servicemanager_new(config->device ? config->device : GBINDER_DEFAULT_BINDER);
++    if (!_app.sm)
++        return FALSE;
++
++    for (i = 0; i < SLOT_COUNT; i++) {
++        _app.slots[i].app = &_app;
++        _app.slots[i].fqname = g_strdup_printf(QCRIL_AUDIO "/slot%u", i + 1);
++    }
++
++    if (config->dummy_mode) {
++        app_connect_all(&_app);
++    } else {
++        _app.dbus = dbus_comms_new(config->address);
++        dbus_comms_init_delayed(_app.dbus, dbus_connected_cb, &_app);
++    }
++
++    return TRUE;
++}
++
++gboolean
++app_qti_aidl_wait(
++        void)
++{
++    return gbinder_servicemanager_wait(_app.sm, -1);
++}
++
++gint
++app_qti_aidl_done(
++        void)
++{
++    guint i;
++
++    if (_app.dbus)
++        dbus_comms_done(_app.dbus);
++    for (i = 0; i < SLOT_COUNT; i++) {
++        am_slot_disconnect(&_app.slots[i]);
++        if (_app.sm)
++            gbinder_servicemanager_remove_handler(_app.sm, _app.slots[i].wait_id);
++        g_free(_app.slots[i].fqname);
++    }
++    if (_app.sm)
++        gbinder_servicemanager_unref(_app.sm);
++
++    return 0;
++}
+diff --git a/src/impl.h b/src/impl.h
+index a58e66f..3e7f076 100644
+--- a/src/impl.h
++++ b/src/impl.h
+@@ -39,6 +39,7 @@
+ 
+ enum app_type {
+     APP_QTI,
++    APP_QTI_AIDL,
+     APP_AF,
+     APP_HW2_0,
+     APP_MAX
+@@ -90,6 +91,19 @@ gint
+ app_qti_done(
+         void);
+ 
++gboolean
++app_qti_aidl_init(
++        GMainLoop *mainloop,
++        const AppConfig *config);
++
++gboolean
++app_qti_aidl_wait(
++        void);
++
++gint
++app_qti_aidl_done(
++        void);
++
+ gboolean
+ app_hw2_0_init(
+         GMainLoop *mainloop,
+diff --git a/src/passthrough-helper.c b/src/passthrough-helper.c
+index 3364b84..3833bc6 100644
+--- a/src/passthrough-helper.c
++++ b/src/passthrough-helper.c
+@@ -61,6 +61,7 @@ struct app {
+ 
+ static AppImplementation app_implementations[APP_MAX] = {
+     { AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI,     app_qti_init,   app_qti_wait,   app_qti_done   },
++    { AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI_AIDL, app_qti_aidl_init, app_qti_aidl_wait, app_qti_aidl_done },
+     { AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_AF,      app_af_init,    app_af_wait,    app_af_done    },
+     { AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_HW2_0,   app_hw2_0_init, app_hw2_0_wait, app_hw2_0_done },
+ };
+@@ -137,7 +138,7 @@ app_init(
+         { "idx", 'i', G_OPTION_FLAG_NONE, G_OPTION_ARG_INT,
+           &idx, "Starting index for binder calls, only applicable with type " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_AF ".", NULL },
+         { "type", 't', G_OPTION_FLAG_NONE, G_OPTION_ARG_STRING,
+-          &type_str, "Passthrough type. Can be " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_AF ", " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI ", " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_HW2_0, NULL },
++          &type_str, "Passthrough type. Can be " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_AF ", " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI ", " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_QTI_AIDL ", " AUDIOSYSTEM_PASSTHROUGH_IMPL_STR_HW2_0, NULL },
+         { "module", 'm', G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
+           &_app_module, "Run as child process.", NULL },
+         { "verbose", 'v', G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
+-- 
+2.56.1
+

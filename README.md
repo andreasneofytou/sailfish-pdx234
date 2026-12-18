@@ -32,7 +32,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Hardware | State |
 |---|---|
 | Back cameras | only the main lens: Sony exposes main, ultra-wide and telephoto as one logical camera, and the camera API that Sailfish uses cannot zoom below 1x to reach the ultra-wide |
-| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls connect but have no sound yet, data not tested. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
+| Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions, data not tested. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
 
 ### Missing
 
@@ -91,6 +91,7 @@ has not been rebuilt with the new packages yet.
 - `scripts/apply-local-changes.sh`: copies our changes into `~/hadk` and applies `patches/`; rerun after every `repo sync`
 - `scripts/build-hal.sh`: builds hybris-hal and droidmedia on the host with `~/.hadk.env` loaded
 - `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
+- `patches/audiosystem-passthrough/`: call audio through the AIDL IQcRilAudio service
 - `patches/bluebinder/`: lets bluebinder hide commands the Bluetooth firmware wrongly claims to support
 - `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master
 - `droid-config/`: the `droid-config-pdx234` packaging (patterns, spec, and the `sparse/` files
@@ -149,7 +150,7 @@ Outside this repo:
   drew nothing from a computer. `patches/hybris-boot/0003` sets 500 mA in the boot image;
   `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
 - [x] Sensors and Bluetooth discovery (2026-12-18)
-- [x] ofono sees the modem (2026-12-18); registers and SMS works; calls and data still to test
+- [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound; data still to test
 - [ ] GPS, wide camera
 
 ## Notes
