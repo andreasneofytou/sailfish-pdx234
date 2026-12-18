@@ -23,7 +23,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Wi-Fi | connects automatically after boot |
 | Loudspeaker | music plays |
 | Charging and battery level | 500 mA from a computer; battery indicator shown |
-| Main back camera | picture in the Camera app |
+| Back cameras | main and ultra-wide lens, switched with the 1 and 0.7 buttons in the Camera app (2026-12-18). Sony exposes main, ultra-wide and telephoto as one logical camera and the camera API that Sailfish uses has no zoom below 1x, so `patches/droidmedia/0002` and `patches/frameworks-av/` add the wide lens as an extra camera at the lowest zoom ratio (0.68). The telephoto lens has no button of its own; whether zooming in reaches it is not checked |
 | Sensors | accelerometer, gyroscope, magnetometer/compass, light, proximity and screen orientation all deliver readings; auto-rotation works. Needs the sensorfw 0.15.3 hybris package (`scripts/sdk-build.sh sensors`): Android 16's sensor HAL is AIDL only, the stock 0.15.1 only speaks HIDL |
 | Bluetooth | works, tested with a paired device (2026-12-18); file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
 
@@ -31,7 +31,6 @@ Checked on the test phone against every component the Xperia 1 V has.
 
 | Hardware | State |
 |---|---|
-| Back cameras | the main lens works. The ultra-wide lens opens as a second rear camera and delivers frames (2026-12-18, test program; not yet tried in the Camera app). Sony exposes main, ultra-wide and telephoto as one logical camera and the camera API that Sailfish uses has no zoom below 1x, so `patches/droidmedia/0002` and `patches/frameworks-av/` add the wide lens as an extra camera at the lowest zoom ratio (0.68). No separate telephoto button |
 | Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (loudspeaker too, but PulseAudio crashed once when it was switched on right after the call connected; not found yet) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
 
 ### Missing
@@ -153,7 +152,7 @@ Outside this repo:
   `droid-usb-maxpower.service` does it early in boot until the boot image is rebuilt
 - [x] Sensors and Bluetooth discovery (2026-12-18)
 - [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker works
-- [ ] Wide camera: built and delivering frames, to be confirmed in the Camera app
+- [x] Wide camera (2026-12-18)
 - [ ] GPS
 
 ## Notes
