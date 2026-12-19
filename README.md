@@ -8,7 +8,7 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 > [Manual steps still needed](#manual-steps-still-needed)). Everything here is meant to save the next
 > person the dead ends; it comes with no guarantees, and flashing it wipes Android's data.
 
-## Hardware status (2026-12-18)
+## Hardware status (2026-12-19)
 
 Short checklist of all features, kept up to date: [feature list](https://github.com/andreasneofytou/sailfish-pdx234/issues/1).
 
@@ -30,6 +30,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Bluetooth | works, tested with a paired device (2026-12-18); file transfer not tested yet. Needs the patched bluebinder (`scripts/sdk-build.sh bluetooth`): the firmware claims support for a command it rejects, and the kernel then drops the adapter |
 | GPS | tested outdoors (2026-12-18): 4 to 5 m accuracy, up to 54 satellites visible. Works with the stock `geoclue-provider-hybris-binder` 0.3.0, which already speaks the AIDL interface. The first fix without assistance data needs a clear view of the sky |
 | USB file transfer (MTP) | copying files in both directions works with a Linux PC (2026-12-18). Choose it in Settings > Connectivity > USB and unlock the phone; it can't be started while the phone is locked. If the phone was started with the cable plugged in, it stays on the debug network until the cable is replugged. Set up by `droid-config/sparse/etc/usb-moded/30-pdx234.ini` |
+| NFC | reads cards (an ISO-DEP card was detected as Type 4A and stayed connected, 2026-12-19). On while the screen is on, switched in Settings. Type 3 (FeliCa) tags, for example in Sony headsets, are detected but nfcd has no support for them. Needs the patched libncicore and nfcd-binder-plugin (`scripts/sdk-build.sh nfc`) |
 
 ### Partly working
 
@@ -41,7 +42,6 @@ Checked on the test phone against every component the Xperia 1 V has.
 
 | Hardware | State |
 |---|---|
-| NFC | the NFC chip and its Android service are present, but the Sailfish NFC packages (nfcd) are not installed |
 | Fingerprint reader | the sensor is present (`/dev/esfp0`), but Sailfish has no fingerprint daemon for it |
 
 ### Present but not tested yet
@@ -93,6 +93,11 @@ has not been rebuilt with the new packages yet.
 - `scripts/build-hal.sh`: builds hybris-hal and droidmedia on the host with `~/.hadk.env` loaded
 - `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
 - `packages/droid-netd-stub/`: stands in for Android's netd so that the modem data stack starts
+- `patches/libncicore/`: no active polling in reader mode, the SN220 rejects it (upstream pull request
+  46, merged after the version in Sailfish OS 5.1.0.11)
+- `patches/nfcd-binder-plugin/`: start-up order fix (upstream pull request 22, not merged) and the calls
+  that the HIDL HAL needs. Qualcomm's NXP HAL asks TrustZone for permission only while it handles
+  `getConfig_1_2()`; without that call `open()` reports success and the chip never starts
 - `patches/audiosystem-passthrough/`: call audio through the AIDL IQcRilAudio service
 - `patches/bluebinder/`: lets bluebinder hide commands the Bluetooth firmware wrongly claims to support
 - `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master; the second patch lists the ultra-wide lens as an extra camera
@@ -156,6 +161,7 @@ Outside this repo:
 - [x] ofono sees the modem (2026-12-18); registers and SMS works; calls with sound, mobile data; loudspeaker works
 - [x] Wide camera (2026-12-18)
 - [x] GPS (2026-12-18), no changes needed
+- [x] NFC (2026-12-19): patched libncicore and nfcd-binder-plugin
 - [x] USB file transfer (2026-12-18): usb-moded runs again, configured for the configfs gadget
 
 ## Notes
