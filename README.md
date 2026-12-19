@@ -10,6 +10,8 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 
 ## Hardware status (2026-12-18)
 
+Short checklist of all features, kept up to date: [feature list](https://github.com/andreasneofytou/sailfish-pdx234/issues/1).
+
 Checked on the test phone against every component the Xperia 1 V has.
 
 ### Works
