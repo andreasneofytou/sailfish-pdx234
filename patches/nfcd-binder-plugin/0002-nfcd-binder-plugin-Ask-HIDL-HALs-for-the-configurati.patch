@@ -1,0 +1,120 @@
+From f1d2040646e843a0b033866a292ee673e9bb71f4 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 07:11:09 +0200
+Subject: [PATCH 2/2] [nfcd-binder-plugin] Ask HIDL HALs for the configuration,
+ pass data to coreInitialized
+
+Qualcomm's build of NXP's HAL (vendor.nxp.hardware.nfc@2.0-service) on the
+Sony Xperia 1 V (SM8550, SN220) asks TrustZone whether NFC may be used while
+it handles getConfig_1_2(). Android makes that call before open(), this
+plugin never did, so open() sent OPEN_CPLT without starting the controller
+and CORE_RESET_CMD timed out.
+
+coreInitialized() takes the CORE_INIT_RSP packet in the HIDL interface.
+Without it the HAL can't parse the call and the controller doesn't get its
+configuration.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/binder_nfc_api_hidl.c | 56 ++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 55 insertions(+), 1 deletion(-)
+
+diff --git a/src/binder_nfc_api_hidl.c b/src/binder_nfc_api_hidl.c
+index 8a9376c..0e042d4 100644
+--- a/src/binder_nfc_api_hidl.c
++++ b/src/binder_nfc_api_hidl.c
+@@ -45,6 +45,7 @@ typedef BinderNfcApiClass BinderNfcApiHidlClass;
+ typedef struct binder_nfc_api_hidl {
+     BinderNfcApi parent;
+     GBinderLocalObject* callback;
++    gboolean config_requested;
+ } BinderNfcApiHidl;
+ 
+ #define PARENT_CLASS binder_nfc_api_hidl_parent_class
+@@ -66,6 +67,10 @@ typedef enum binder_nfc_hidl_req {
+     BINDER_NFC_HIDL_REQ_POWER_CYCLE        /* powerCycle */
+ } BINDER_NFC_HIDL_REQ;
+ 
++/* android.hardware.nfc@1.2::INfc */
++#define BINDER_NFC_HIDL_1_2_IFACE "android.hardware.nfc@1.2::INfc"
++#define BINDER_NFC_HIDL_1_2_REQ_GET_CONFIG (12) /* getConfig_1_2 */
++
+ /* android.hardware.nfc@1.0::INfcClientCallback */
+ #define BINDER_NFC_HIDL_CALLBACK_IFACE \
+     BINDER_NFC_HIDL_IFACE_("INfcClientCallback")
+@@ -263,6 +268,37 @@ binder_nfc_api_hidl_close_complete(
+     binder_nfc_api_hidl_complete(client, reply, status, call);
+ }
+ 
++static
++void
++binder_nfc_api_hidl_request_config(
++    BinderNfcApiHidl* self)
++{
++    /*
++     * Android always asks for the configuration before it opens the HAL.
++     * Qualcomm's build of NXP's HAL relies on that: on SM8550 it
++     * asks TrustZone whether NFC may be used while it handles this call. If
++     * the call never comes, open() sends OPEN_CPLT without ever touching the
++     * controller, and the controller never responds to CORE_RESET_CMD.
++     *
++     * The configuration itself is not needed. HALs older than 1.2 don't know
++     * this call and fail it, which is fine too. This has to be completed
++     * before open(), hence the synchronous call.
++     */
++    if (!self->config_requested) {
++        int status = GBINDER_STATUS_FAILED;
++        GBinderClient* client = gbinder_client_new(self->parent.remote,
++            BINDER_NFC_HIDL_1_2_IFACE);
++        GBinderRemoteReply* reply = gbinder_client_transact_sync_reply(client,
++            BINDER_NFC_HIDL_1_2_REQ_GET_CONFIG, NULL, &status);
++
++        GDEBUG("getConfig_1_2 %s", (reply && status == GBINDER_STATUS_OK) ?
++            "ok" : "failed (that's ok)");
++        gbinder_remote_reply_unref(reply);
++        gbinder_client_unref(client);
++        self->config_requested = TRUE;
++    }
++}
++
+ /*==========================================================================*
+  * Methods
+  *==========================================================================*/
+@@ -278,6 +314,7 @@ binder_nfc_api_hidl_open(
+     BinderNfcApiHidl* self = THIS(api);
+     GBinderLocalRequest* req = gbinder_client_new_request(api->client);
+ 
++    binder_nfc_api_hidl_request_config(self);
+     if (!self->callback) {
+         GBinderIpc* ipc = gbinder_remote_object_ipc(api->remote);
+         static const char* ifaces[] = { BINDER_NFC_HIDL_CALLBACK_IFACE, NULL };
+@@ -317,8 +354,25 @@ binder_nfc_api_hidl_core_initialized(
+     GDestroyNotify destroy,
+     gpointer user_data)
+ {
++    /*
++     * coreInitialized(NfcData data) generates (NfcStatus status);
++     *
++     * Without the argument the HAL fails to parse the call and never sends
++     * its configuration to the controller. Android passes the CORE_INIT_RSP
++     * packet here. NXP's HAL only looks at the first byte, where 1..3 would
++     * request a recovery, so the packet header is enough.
++     */
++    static const guint8 core_init_rsp[] = { 0x40, 0x01, 0x00 };
++    GBinderLocalRequest* req = gbinder_client_new_request(api->client);
++    GBinderWriter writer;
++
++    gbinder_local_request_init_writer(req, &writer);
++    gbinder_writer_append_hidl_vec(&writer, core_init_rsp,
++        sizeof(core_init_rsp), 1);
++
++    /* binder_nfc_api_hidl_call unrefs the request */
+     return binder_nfc_api_hidl_call(api,
+-        BINDER_NFC_HIDL_REQ_CORE_INITIALIZED, NULL,
++        BINDER_NFC_HIDL_REQ_CORE_INITIALIZED, req,
+         complete, destroy, user_data);
+ }
+ 
+-- 
+2.56.1
+

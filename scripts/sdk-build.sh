@@ -13,6 +13,7 @@
 #   bluetooth bluebinder $BLUEBINDER_TAG plus patches/bluebinder
 #   callaudio audiosystem-passthrough $PASSTHROUGH_TAG plus patches/audiosystem-passthrough
 #   usbmoded  usb-moded $USB_MODED_TAG plus patches/usb-moded
+#   nfc       libncicore $NCICORE_TAG and nfcd-binder-plugin $NFC_PLUGIN_TAG plus their patches
 #   netd      packages/droid-netd-stub, needed for mobile data
 #   gg        build_packages.sh --gg
 #   version   build_packages.sh --version
@@ -34,6 +35,10 @@ BLUEBINDER_TAG=1.0.22
 PASSTHROUGH_TAG=1.3.1
 # The version in Sailfish OS 5.1.0.11. The patch makes USB networking work after a controller reset.
 USB_MODED_TAG=mer/0.86.0+mer69
+# The NFC chip (SN220) rejects active polling, and its HIDL HAL needs calls that the stock plugin
+# does not make. libncicore stays at the version in Sailfish OS 5.1.0.11.
+NCICORE_TAG=1.1.31
+NFC_PLUGIN_TAG=1.2.1
 PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
 PACKAGES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../packages" && pwd)
 DL=$HOME/hadk-downloads
@@ -41,7 +46,7 @@ LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded netd gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded nfc netd gg version)
 
 run_step() {
     case "$1" in
@@ -128,6 +133,23 @@ run_step() {
             return 1
         fi
         ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/usb-moded-*.rpm
+        ;;
+    nfc)
+        for spec in "libncicore $NCICORE_TAG" "nfcd-binder-plugin $NFC_PLUGIN_TAG"; do
+            read -r name tag <<< "$spec"
+            src=$ANDROID_ROOT/hybris/mw/$name
+            [ -d "$src" ] || git clone "https://github.com/mer-hybris/$name.git" "$src"
+            git -C "$src" checkout -q -B pdx234 "$tag"
+            git -C "$src" -c user.name=builder -c user.email=builder@localhost \
+                am "$PATCHES/$name"/*.patch
+            cd "$ANDROID_ROOT"
+            if ! rpm/dhd/helpers/build_packages.sh --build="hybris/mw/$name" \
+                --spec="rpm/$name.spec" < /dev/null; then
+                tail -40 "$ANDROID_ROOT/hybris/mw/$name.log"
+                return 1
+            fi
+            ls "$ANDROID_ROOT/droid-local-repo/$DEVICE/$name"-*.rpm
+        done
         ;;
     netd)
         # build_packages.sh takes the version from git, so the copy gets a repository of its own
