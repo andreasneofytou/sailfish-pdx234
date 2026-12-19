@@ -23,7 +23,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 | Display, GPU, touch screen | lock screen, home screen, first-time setup |
 | Power and volume buttons | |
 | Wi-Fi | connects automatically after boot |
-| Loudspeaker | music plays |
+| Loudspeaker | music plays; the amplifiers' speaker protection uses the factory calibration from Sony's trim area (2026-12-19) |
 | Charging and battery level | 500 mA from a computer; battery indicator shown |
 | Back cameras | main and ultra-wide lens, switched with the 1 and 0.7 buttons in the Camera app (2026-12-18). Sony exposes main, ultra-wide and telephoto as one logical camera and the camera API that Sailfish uses has no zoom below 1x, so `patches/droidmedia/0002` and `patches/frameworks-av/` add the wide lens as an extra camera at the lowest zoom ratio (0.68). The telephoto lens has no button of its own; whether zooming in reaches it is not checked |
 | Sensors | accelerometer, gyroscope, magnetometer/compass, light, proximity and screen orientation all deliver readings; auto-rotation works. Needs the sensorfw 0.15.3 hybris package (`scripts/sdk-build.sh sensors`): Android 16's sensor HAL is AIDL only, the stock 0.15.1 only speaks HIDL |
@@ -92,6 +92,10 @@ has not been rebuilt with the new packages yet.
 - `scripts/apply-local-changes.sh`: copies our changes into `~/hadk` and applies `patches/`; rerun after every `repo sync`
 - `scripts/build-hal.sh`: builds hybris-hal and droidmedia on the host with `~/.hadk.env` loaded
 - `patches/hybris-boot/`: pdx234 mount point fixups for hybris-boot
+- `packages/libmiscta-readonly/`: stand-in for Sony's `libmiscta.so` inside PulseAudio. It serves the
+  loudspeaker calibration that `speaker-calibration.py` copies at start-up, so that the user session
+  needs no access to the trim area daemon, which also accepts writes. `build.sh` puts the library into
+  droid-config
 - `packages/droid-netd-stub/`: stands in for Android's netd so that the modem data stack starts
 - `patches/libncicore/`: no active polling in reader mode, the SN220 rejects it (upstream pull request
   46, merged after the version in Sailfish OS 5.1.0.11)

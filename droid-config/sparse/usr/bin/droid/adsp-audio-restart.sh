@@ -13,6 +13,9 @@ has_card() { grep -q "\[" /proc/asound/cards 2>/dev/null; }
 # only starts once this marker exists (pulseaudio.service.d/10-droid-sound-card.conf). Sessions that
 # are already up skipped it, so start it there. Runs on every way out, sound card or not.
 start_pulseaudio() {
+    # PulseAudio reads the calibration once, when it loads the audio library. Without it the speaker
+    # protection works with generic values, so carry on if this fails.
+    /usr/bin/droid/speaker-calibration.py || true
     touch /run/droid-sound-ready
     for dir in /run/user/*; do
         uid=${dir##*/}
