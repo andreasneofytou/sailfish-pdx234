@@ -3,10 +3,10 @@
 Community port of Sailfish OS to the Xperia 1 V (XQ-DQ54, Snapdragon 8 Gen 2 "kalama",
 Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 
-> **Work in progress, for porters.** There is no installable image yet. Sailfish OS boots and runs
-> on the phone, but parts of the setup are still done by hand over the debug shell (see
-> [Manual steps still needed](#manual-steps-still-needed)). Everything here is meant to save the next
-> person the dead ends; it comes with no guarantees, and flashing it wipes Android's data.
+> **Work in progress, for porters.** There is no image to download. The scripts here build an
+> installer (see [Installing](#installing)), but nobody has installed a phone with it yet: the test
+> phone was set up by hand. Everything here is meant to save the next person the dead ends; it
+> comes with no guarantees, and flashing it wipes Android's data.
 
 ## Hardware status (2026-12-20)
 
@@ -65,8 +65,24 @@ the same names in `/etc`, and rpm then fails with "rename failed - Device or res
 Until this is fixed, unmount the three files first:
 `umount /etc/cgroups.json /etc/task_profiles.json /etc/task_profiles`, install, and reboot.
 
-A fresh install still has to go through the flashing steps below; the rootfs image (`scripts/sdk-build.sh mic`)
-has not been rebuilt with the new packages yet.
+## Installing
+
+**Not tried on a phone yet.** The images have been built and checked on the PC, and the script's logic
+was tested against a stand-in for `fastboot`.
+
+1. `sfossdk bash scripts/sdk-build.sh mic` builds the Sailfish root filesystem archive.
+2. `scripts/make-installer.sh ROOTFS.tar.bz2` collects the images in one folder (about 4 GB), with
+   `install.sh` and checksums. It warns when an image differs from the ones running on the test phone
+   (`installer/tested-images.sha256`).
+3. `./install.sh` in that folder, with the phone in fastboot mode. It erases everything on the phone
+   and asks before it starts. `./install.sh --dry-run` only prints the commands.
+
+The phone needs an unlocked bootloader and LineageOS installed: its recovery in slot A provides
+fastbootd, and the firmware in slot B has to be the one that LineageOS uses. Sailfish goes into slot
+B. LineageOS in slot A must not be started afterwards, it would erase Sailfish's data.
+
+The zip that `mic` also makes is of no use here: it flashes `boot` only, and this phone has its init
+in `init_boot` and its Android partitions in `super`.
 
 ## Decisions
 
@@ -80,6 +96,10 @@ has not been rebuilt with the new packages yet.
 
 ## Layout
 
+- `installer/`: `install.sh` and the checksums of the images that run on the test phone
+- `scripts/make-userdata-image.py`: turns the root filesystem archive into an ext4 image without root.
+  `droid-grow-data.service` grows it to the whole partition on the first start
+- `scripts/make-installer.sh`: collects the installer folder
 - `hadk.env`: HADK environment, copied to `~/.hadk.env`
 - `local_manifests/pdx234.xml`: device repos plus libhybris (compat layers), copied to `$ANDROID_ROOT/.repo/local_manifests/`
 - `scripts/install-platform-sdk.sh`: installs the Platform SDK and Ubuntu HABUILD chroots (needs sudo, run it in a real terminal)

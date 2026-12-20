@@ -1,0 +1,11 @@
+[Unit]
+Description=Grow the data filesystem to the whole partition
+ConditionPathExists=!/var/lib/misc/droid-grow-data.done
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/droid/grow-data.sh
+
+[Install]
+WantedBy=multi-user.target

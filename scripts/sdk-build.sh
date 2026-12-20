@@ -80,7 +80,7 @@ run_step() {
         ;;
     mic)
         cd "$ANDROID_ROOT"
-        RELEASE=$RELEASE EXTRA_NAME=${EXTRA_NAME:-} rpm/dhd/helpers/build_packages.sh --mic < /dev/null
+        RELEASE=$RELEASE EXTRA_NAME=${EXTRA_NAME:--$(date +%Y%m%d)} rpm/dhd/helpers/build_packages.sh --mic < /dev/null
         ls -la "$ANDROID_ROOT"/SailfishOS*-$DEVICE*/ 2>/dev/null || true
         ;;
     sensors)
