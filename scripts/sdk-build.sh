@@ -83,9 +83,12 @@ run_step() {
         rm -rf "$tmp"
         ;;
     mic)
+        # A new folder every time: mic asks before it overwrites one, and nobody is there to answer.
+        # build_packages.sh also ends without an error when mic fails, so look for the archive.
+        extra=${EXTRA_NAME:--$(date +%Y%m%d-%H%M)}
         cd "$ANDROID_ROOT"
-        RELEASE=$RELEASE EXTRA_NAME=${EXTRA_NAME:--$(date +%Y%m%d)} rpm/dhd/helpers/build_packages.sh --mic < /dev/null
-        ls -la "$ANDROID_ROOT"/SailfishOS*-$DEVICE*/ 2>/dev/null || true
+        RELEASE=$RELEASE EXTRA_NAME=$extra rpm/dhd/helpers/build_packages.sh --mic < /dev/null
+        ls -la "$ANDROID_ROOT"/SailfishOS*"$DEVICE$extra"/sfe-*.tar.bz2
         ;;
     sensors)
         src=$ANDROID_ROOT/hybris/mw/sensorfw
