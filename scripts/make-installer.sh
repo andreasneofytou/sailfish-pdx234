@@ -7,11 +7,10 @@
 # rebuilt image is accepted with a warning. Sony's proprietary files are inside vendor.img and
 # odm.img, so look at the licences before passing the folder on.
 set -euo pipefail
-cd "$(dirname "$(realpath "$0")")/.."
-
 [ $# -ge 1 ] || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1; }
 ROOTFS=$(realpath "$1")
 OUT=$(realpath -m "${2:-$HOME/hadk-installer/sailfishos-pdx234-$(date +%Y%m%d)}")
+cd "$(dirname "$(realpath "$0")")/.."
 HAL=$HOME/hadk/out/target/product/pdx234
 SYS=$HOME/hadk-syspart/out/target/product/pdx234
 FLASH=$HOME/hadk-syspart/flash
