@@ -16,6 +16,7 @@
 #   nfc       libncicore $NCICORE_TAG and nfcd-binder-plugin $NFC_PLUGIN_TAG plus their patches
 #   netd      packages/droid-netd-stub, needed for mobile data
 #   gg        build_packages.sh --gg
+#   gstdroid  droidmedia-devel and gst-droid $GST_DROID_TAG, after gg
 #   version   build_packages.sh --version
 #   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
 #
@@ -39,6 +40,9 @@ USB_MODED_TAG=mer/0.86.0+mer69
 # does not make. libncicore stays at the version in Sailfish OS 5.1.0.11.
 NCICORE_TAG=1.1.31
 NFC_PLUGIN_TAG=1.2.1
+# droidmedia changed the layout of its codec structures on 2026-09-02. The gst-droid in Sailfish OS
+# 5.1.0.11 is older, so AAC decoders never got their codec data and videos did not play.
+GST_DROID_TAG=0.20261102.0
 PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
 PACKAGES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../packages" && pwd)
 DL=$HOME/hadk-downloads
@@ -46,7 +50,7 @@ LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded nfc netd gg version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded nfc netd gg gstdroid version)
 
 run_step() {
     case "$1" in
@@ -150,6 +154,27 @@ run_step() {
             fi
             ls "$ANDROID_ROOT/droid-local-repo/$DEVICE/$name"-*.rpm
         done
+        ;;
+    gstdroid)
+        # The headers must match the droidmedia in external/, so build them from the same commit
+        # (--no-local: repo keeps .git/objects as a symlink, which local clones refuse)
+        src=$ANDROID_ROOT/hybris/mw/droidmedia-devel
+        [ -d "$src" ] || git clone --no-local "$ANDROID_ROOT/external/droidmedia" "$src"
+        git -C "$src" fetch -q --tags origin
+        git -C "$src" checkout -q --detach "$(git -C "$ANDROID_ROOT/external/droidmedia" rev-parse HEAD)"
+        src=$ANDROID_ROOT/hybris/mw/gst-droid
+        [ -d "$src" ] || git clone https://github.com/sailfishos/gst-droid.git "$src"
+        git -C "$src" checkout -q "$GST_DROID_TAG"
+        cd "$ANDROID_ROOT"
+        for spec in "droidmedia-devel droidmedia-devel" "gst-droid gst-droid"; do
+            read -r name file <<< "$spec"
+            if ! rpm/dhd/helpers/build_packages.sh --build="hybris/mw/$name" \
+                --spec="rpm/$file.spec" < /dev/null; then
+                tail -40 "$ANDROID_ROOT/hybris/mw/$name.log"
+                return 1
+            fi
+        done
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/{droidmedia-devel,gstreamer1.0-droid}-*.rpm
         ;;
     netd)
         # build_packages.sh takes the version from git, so the copy gets a repository of its own

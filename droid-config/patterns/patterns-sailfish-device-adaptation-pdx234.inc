@@ -52,7 +52,7 @@ Requires: qt5-qpa-hwcomposer-plugin
 Requires: qtscenegraph-adaptation
 
 # For hybris devices with droidmedia, see HADK pdf for more information
-Requires: gstreamer1.0-droid
+Requires: gstreamer1.0-droid >= 0.20260902.0
 Obsoletes: gmp-droid
 
 # This is needed for notification LEDs

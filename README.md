@@ -31,6 +31,9 @@ Checked on the test phone against every component the Xperia 1 V has.
 | GPS | tested outdoors (2026-12-18): 4 to 5 m accuracy, up to 54 satellites visible. Works with the stock `geoclue-provider-hybris-binder` 0.3.0, which already speaks the AIDL interface. The first fix without assistance data needs a clear view of the sky |
 | USB file transfer (MTP) | copying files in both directions works with a Linux PC (2026-12-18). Choose it in Settings > Connectivity > USB and unlock the phone; it can't be started while the phone is locked. If the phone was started with the cable plugged in, it stays on the debug network until the cable is replugged. Set up by `droid-config/sparse/etc/usb-moded/30-pdx234.ini` |
 | NFC | reads cards (an ISO-DEP card was detected as Type 4A and stayed connected, 2026-12-19). On while the screen is on, switched in Settings. Type 3 (FeliCa) tags, for example in Sony headsets, are detected but nfcd has no support for them. Needs the patched libncicore and nfcd-binder-plugin (`scripts/sdk-build.sh nfc`) |
+| Fingerprint reader | works (2026-12-20): fingers are added in Settings and unlock the phone. `sailfish-fpd-slave-binder` only speaks HIDL 2.1, so AOSP's 2.1 service is mounted over LineageOS's AIDL one (`overrides/`, `patches/syspart-interfaces-fingerprint-2.1-static.patch`) |
+| Front camera | works (2026-12-20) |
+| Video recording and playback | works with sound, front and back cameras (2026-12-20). Needs gst-droid 0.20260902 or newer (`scripts/sdk-build.sh gstdroid`): droidmedia changed the layout of its codec structures on 2026-09-02, and with the older gst-droid in Sailfish OS 5.1.0.11 the AAC decoder never gets its codec data, so videos fail with "could not load the video". The browser's `gecko-camera-droid-plugin` uses the same structures and is not rebuilt yet, so video calls in the browser may have the same problem |
 
 ### Partly working
 
@@ -38,24 +41,16 @@ Checked on the test phone against every component the Xperia 1 V has.
 |---|---|
 | Mobile network (calls, SMS, data) | ofono finds both modems (`ofono-binder-plugin` with `InterfaceType=aidl` and `Device=/dev/binder`); registers on LTE about 90 s after power-on and SMS works (2026-12-18); calls have sound in both directions (loudspeaker too, but PulseAudio crashed once when it was switched on right after dialing; not reproduced. Its two crashes at every startup are fixed, they came from restarting the ADSP underneath it) and mobile data works. Data needs `packages/droid-netd-stub` (`scripts/sdk-build.sh netd`): the modem software waits for Android's netd, which can't run next to connman. Call audio needs the patched audiosystem-passthrough (`scripts/sdk-build.sh callaudio`): the radio only offers the AIDL version of the interface. The eSIM slot is disabled (an empty eSIM blocked the lock screen) |
 
-### Missing
-
-| Hardware | State |
-|---|---|
-| Fingerprint reader | works (2026-12-20): fingers are added in Settings and unlock the phone. `sailfish-fpd-slave-binder` only speaks HIDL 2.1, so AOSP's 2.1 service is mounted over LineageOS's AIDL one (`overrides/`, `patches/syspart-interfaces-fingerprint-2.1-static.patch`) |
-
 ### Present but not tested yet
 
 | Hardware | What is there |
 |---|---|
-| Front camera | listed as camera 1 |
 | Flashlight | LED nodes `led:torch_0` to `led:torch_3` |
 | Microphone | `source.primary_input` in PulseAudio |
 | Earpiece, headphone jack | jack detected as an input device |
 | Vibration | Android vibrator service and the ngfd vibrator plugin |
 | microSD card | slot detected, no card inserted |
 | Camera button | listed among the hardware keys |
-| Notification LED | red, green and blue LED nodes |
 
 ## Manual steps still needed
 
@@ -167,6 +162,7 @@ Outside this repo:
 - [x] GPS (2026-12-18), no changes needed
 - [x] NFC (2026-12-19): patched libncicore and nfcd-binder-plugin
 - [x] Fingerprint reader (2026-12-20): AOSP HIDL 2.1 service with `sailfish-fpd` and `sailfish-devicelock-fpd`
+- [x] Video playback (2026-12-20): gst-droid built to match droidmedia
 - [x] USB file transfer (2026-12-18): usb-moded runs again, configured for the configfs gadget
 
 ## Notes
