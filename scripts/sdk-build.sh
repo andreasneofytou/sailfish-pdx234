@@ -17,6 +17,7 @@
 #   netd      packages/droid-netd-stub, needed for mobile data
 #   gg        build_packages.sh --gg
 #   gstdroid  droidmedia-devel and gst-droid $GST_DROID_TAG, after gg
+#   geckocam  gecko-camera-droid-plugin $GECKO_CAMERA_TAG plus its patch, after gstdroid
 #   version   build_packages.sh --version
 #   mic       build the rootfs image (build_packages.sh --mic), not part of the default run
 #
@@ -43,6 +44,9 @@ NFC_PLUGIN_TAG=1.2.1
 # droidmedia changed the layout of its codec structures on 2026-09-02. The gst-droid in Sailfish OS
 # 5.1.0.11 is older, so AAC decoders never got their codec data and videos did not play.
 GST_DROID_TAG=0.20261102.0
+# The browser's camera and video plugin uses the same structures. Only the plugin is rebuilt: its
+# interface to the gecko-camera library in Sailfish OS 5.1.0.11 (0.1.10) has not changed.
+GECKO_CAMERA_TAG=0.2.0
 PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)
 PACKAGES=$(cd "$(dirname "${BASH_SOURCE[0]}")/../packages" && pwd)
 DL=$HOME/hadk-downloads
@@ -137,6 +141,20 @@ run_step() {
             return 1
         fi
         ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/usb-moded-*.rpm
+        ;;
+    geckocam)
+        src=$ANDROID_ROOT/hybris/mw/gecko-camera
+        [ -d "$src" ] || git clone https://github.com/sailfishos/gecko-camera.git "$src"
+        git -C "$src" checkout -q -B pdx234 "$GECKO_CAMERA_TAG"
+        git -C "$src" -c user.name=builder -c user.email=builder@localhost \
+            am "$PATCHES"/gecko-camera/*.patch
+        cd "$ANDROID_ROOT"
+        if ! rpm/dhd/helpers/build_packages.sh --build=hybris/mw/gecko-camera \
+            --spec=rpm/gecko-camera-droid-plugin.spec < /dev/null; then
+            tail -40 "$ANDROID_ROOT/hybris/mw/gecko-camera.log"
+            return 1
+        fi
+        ls "$ANDROID_ROOT/droid-local-repo/$DEVICE"/gecko-camera-droid-plugin-*.rpm
         ;;
     nfc)
         for spec in "libncicore $NCICORE_TAG" "nfcd-binder-plugin $NFC_PLUGIN_TAG"; do

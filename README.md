@@ -118,6 +118,7 @@ in `init_boot` and its Android partitions in `super`.
   that the HIDL HAL needs. Qualcomm's NXP HAL asks TrustZone for permission only while it handles
   `getConfig_1_2()`; without that call `open()` reports success and the chip never starts
 - `patches/audiosystem-passthrough/`: call audio through the AIDL IQcRilAudio service
+- `patches/gecko-camera/`: browser video uses the row length that droidmedia reports instead of guessing it
 - `patches/bluebinder/`: lets bluebinder hide commands the Bluetooth firmware wrongly claims to support
 - `patches/droidmedia/`: upstream Android 16 QPR2 support (branch `android16-qpr2`, commit 7599d8b) on top of master; the second patch lists the ultra-wide lens as an extra camera
 - `patches/frameworks-av/`: camera service support for opening a logical camera below 1x zoom, used by that droidmedia patch

@@ -53,6 +53,8 @@ Requires: qtscenegraph-adaptation
 
 # For hybris devices with droidmedia, see HADK pdf for more information
 Requires: gstreamer1.0-droid >= 0.20260902.0
+# Camera and video calls in the browser, built to match droidmedia as well
+Requires: gecko-camera-droid-plugin >= 0.2.0
 Obsoletes: gmp-droid
 
 # This is needed for notification LEDs

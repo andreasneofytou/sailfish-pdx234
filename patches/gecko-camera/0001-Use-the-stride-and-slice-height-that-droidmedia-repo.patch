@@ -1,0 +1,66 @@
+From 7296853fa53730c1628310c830ba54c24544d509 Mon Sep 17 00:00:00 2001
+From: Andreas Neofytou <79041961+andreasneofytou@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 05:57:33 +0200
+Subject: [PATCH] Use the stride and slice height that droidmedia reports
+
+droidmedia reports them in their own fields since August 2026. The width is the frame width, so
+the planes were read from the wrong place when a decoder pads its rows.
+---
+ plugins/droid/droid-codec.cpp | 23 ++++++++++++++---------
+ 1 file changed, 14 insertions(+), 9 deletions(-)
+
+diff --git a/plugins/droid/droid-codec.cpp b/plugins/droid/droid-codec.cpp
+index 721adb4..652ea4e 100644
+--- a/plugins/droid/droid-codec.cpp
++++ b/plugins/droid/droid-codec.cpp
+@@ -69,24 +69,28 @@ public:
+         m_template.width = md->width;
+         m_template.height = rect->bottom - rect->top;
+ #define _ALIGN_SIZE(sz, align) (((sz) + (align) - 1) & ~((align) - 1))
++        // Newer droidmedia reports the layout of the decoder's buffers, -1 if it is not known.
++        // Guess it from the frame size only then.
++        const bool knownStride = md->stride >= md->width;
++        const bool knownSlice = md->slice_height > 0;
+         if (md->hal_format == c.QOMX_COLOR_FormatYUV420PackedSemiPlanar32m) {
+-            unsigned int height = _ALIGN_SIZE(md->height, 32);
+-            m_template.yStride = m_template.cStride = _ALIGN_SIZE(md->width, 128);
++            unsigned int height = knownSlice ? md->slice_height : _ALIGN_SIZE(md->height, 32);
++            m_template.yStride = m_template.cStride = knownStride ? md->stride : _ALIGN_SIZE(md->width, 128);
+             m_cbOffset = m_template.yStride * height;
+             m_crOffset = m_cbOffset + 1;
+             m_template.chromaStep = 2;
+         } else if (md->hal_format == c.OMX_COLOR_FormatYUV420SemiPlanar) {
+-            uint32_t height = md->height;
+-            m_template.yStride = m_template.cStride = _ALIGN_SIZE(md->width, 16);
++            uint32_t height = knownSlice ? md->slice_height : md->height;
++            m_template.yStride = m_template.cStride = knownStride ? md->stride : _ALIGN_SIZE(md->width, 16);
+             m_cbOffset = m_template.yStride * height;
+             m_crOffset = m_cbOffset + 1;
+             m_template.chromaStep = 2;
+         } else if (md->hal_format == c.OMX_COLOR_FormatYUV420Planar) {
+             // md->height is the decoder-reported slice height. Aligning it
+             // again can move the chroma planes past compact I420 buffers.
+-            uint32_t height = md->height;
+-            m_template.yStride = md->width;
+-            m_template.cStride = md->width / 2;
++            uint32_t height = knownSlice ? md->slice_height : md->height;
++            m_template.yStride = knownStride ? md->stride : md->width;
++            m_template.cStride = m_template.yStride / 2;
+             m_cbOffset = m_template.yStride * height;
+             m_crOffset = m_cbOffset + (m_template.yStride * height) / 4;
+             m_template.chromaStep = 1;
+@@ -811,8 +815,9 @@ void DroidVideoDecoder::configureOutput()
+ 
+     droid_media_codec_get_output_info (m_codec, &md, &rect);
+     LOGI("Configuring converter for"
+-         << " stride:" << md.width
+-         << " slice-height: " << md.height
++         << " stride:" << md.stride
++         << " slice-height: " << md.slice_height
++         << " frame: " << md.width << "x" << md.height
+          << " top: " << rect.top << " left:" << rect.left
+          << " width: " << rect.right - rect.left
+          << " height: " << rect.bottom - rect.top
+-- 
+2.56.1
+
