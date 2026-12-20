@@ -184,6 +184,12 @@ Outside this repo:
 - [x] NFC (2026-12-19): patched libncicore and nfcd-binder-plugin
 - [x] Fingerprint reader (2026-12-20): AOSP HIDL 2.1 service with `sailfish-fpd` and `sailfish-devicelock-fpd`
 - [x] Video playback (2026-12-20): gst-droid built to match droidmedia
+- [x] One minute faster start, and the vibration motor's driver (2026-12-20): the motor and the video
+  driver asked for firmware before `/vendor` was mounted. udev only runs its firmware helper after the
+  driver has finished starting, so they waited out the kernel's 60 seconds, and everything behind them
+  in the queue did too. `droid-dynparts.service` now mounts `/vendor` before udev loads the drivers and
+  `/lib/firmware` links to `/vendor/firmware`, so the kernel finds the files itself. The home screen
+  session starts 18 s after the kernel instead of about 80 s
 - [x] USB file transfer (2026-12-18): usb-moded runs again, configured for the configfs gadget
 
 ## Notes

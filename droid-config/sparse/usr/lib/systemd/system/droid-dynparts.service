@@ -1,11 +1,11 @@
 [Unit]
-Description=Map Android dynamic partitions in super
+Description=Map Android dynamic partitions in super and mount /vendor
 DefaultDependencies=no
-After=systemd-udevd.service dev-disk-by\x2dpartlabel-super.device
-Wants=dev-disk-by\x2dpartlabel-super.device
-Before=local-fs-pre.target
+# Before udev loads the drivers: some need firmware from /vendor at once
+Before=systemd-udev-trigger.service local-fs-pre.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+TimeoutStartSec=20
 ExecStart=/usr/bin/droid/dynparts-setup.py
