@@ -1,0 +1,15 @@
+diff --git a/biometrics/fingerprint/2.1/default/Android.bp b/biometrics/fingerprint/2.1/default/Android.bp
+index 4d5cc8d3..693dd272 100644
+--- a/biometrics/fingerprint/2.1/default/Android.bp
++++ b/biometrics/fingerprint/2.1/default/Android.bp
+@@ -25,7 +25,9 @@ cc_binary {
+         "libhidlbase",
+         "libhardware",
+         "libutils",
+-        "android.hardware.biometrics.fingerprint@2.1",
+     ],
+ 
++    // Linked in: /vendor on the phone is read-only and has no copy of this library
++    static_libs: ["android.hardware.biometrics.fingerprint@2.1"],
++
+ }

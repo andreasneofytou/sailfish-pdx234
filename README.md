@@ -8,7 +8,7 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 > [Manual steps still needed](#manual-steps-still-needed)). Everything here is meant to save the next
 > person the dead ends; it comes with no guarantees, and flashing it wipes Android's data.
 
-## Hardware status (2026-12-19)
+## Hardware status (2026-12-20)
 
 Short checklist of all features, kept up to date: [feature list](https://github.com/andreasneofytou/sailfish-pdx234/issues/1).
 
@@ -42,7 +42,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 
 | Hardware | State |
 |---|---|
-| Fingerprint reader | the sensor is present (`/dev/esfp0`), but Sailfish has no fingerprint daemon for it |
+| Fingerprint reader | works (2026-12-20): fingers are added in Settings and unlock the phone. `sailfish-fpd-slave-binder` only speaks HIDL 2.1, so AOSP's 2.1 service is mounted over LineageOS's AIDL one (`overrides/`, `patches/syspart-interfaces-fingerprint-2.1-static.patch`) |
 
 ### Present but not tested yet
 
@@ -114,7 +114,7 @@ has not been rebuilt with the new packages yet.
 - `patches/system-core/`, `patches/system-apex/`: hybris init and apexd changes for running Android's
   init under systemd without SELinux
 - `patches/syspart-*.patch`: changes to the LineageOS system partition build (service managers
-  without SELinux, BPF loader, no WebView), applied by `scripts/build-syspart.sh`
+  without SELinux, BPF loader, no WebView, HIDL fingerprint service), applied by `scripts/build-syspart.sh`
 - `partitions-pdx234.txt`: partition name to block device map read from the phone (2026-12-16)
 
 Outside this repo:
@@ -166,6 +166,7 @@ Outside this repo:
 - [x] Wide camera (2026-12-18)
 - [x] GPS (2026-12-18), no changes needed
 - [x] NFC (2026-12-19): patched libncicore and nfcd-binder-plugin
+- [x] Fingerprint reader (2026-12-20): AOSP HIDL 2.1 service with `sailfish-fpd` and `sailfish-devicelock-fpd`
 - [x] USB file transfer (2026-12-18): usb-moded runs again, configured for the configfs gadget
 
 ## Notes

@@ -32,10 +32,11 @@ syspart-build-make-no-webview.patch build/make
 syspart-frameworks-native-servicemanager-no-selinux.patch frameworks/native
 syspart-hwservicemanager-no-selinux.patch system/hwservicemanager
 syspart-connectivity-netbpfload-allow-existing-programs.patch packages/modules/Connectivity
+syspart-interfaces-fingerprint-2.1-static.patch hardware/interfaces
 LIST
 
 echo "build start $(date +%T)"
-bash -c "source build/envsetup.sh >/dev/null && breakfast pdx234 >/dev/null && make -j${JOBS:-$(nproc)} systemimage vendorimage systemextimage productimage" > "$LOGS/syspart-build.log" 2>&1
+bash -c "source build/envsetup.sh >/dev/null && breakfast pdx234 >/dev/null && make -j${JOBS:-$(nproc)} systemimage vendorimage systemextimage productimage android.hardware.biometrics.fingerprint@2.1-service" > "$LOGS/syspart-build.log" 2>&1
 rc=$?
 echo "build exit $rc at $(date +%T)"
 ls -la out/target/product/pdx234/*.img 2>/dev/null

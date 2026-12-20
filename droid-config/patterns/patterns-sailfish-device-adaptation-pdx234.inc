@@ -65,7 +65,14 @@ Requires: usb-moded
 Requires: rfkill
 
 # enable device lock and allow to select untrusted software
-Requires: jolla-devicelock-daemon-encsfa
+# with fingerprint support; replaces the plain encsfa packages
+Requires: sailfish-devicelock-fpd
+Obsoletes: jolla-devicelock-daemon-encsfa
+Obsoletes: jolla-devicelock-plugin-encsfa
+
+# Fingerprint reader. The slave needs the HIDL 2.1 service from the vendor overrides
+Requires: sailfish-fpd
+Requires: sailfish-fpd-slave-binder
 
 # Enable home encryption
 #Requires: sailfish-device-encryption
