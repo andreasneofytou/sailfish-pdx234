@@ -54,7 +54,7 @@ LOGS=$HOME/hadk-logs
 mkdir -p "$LOGS"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded nfc netd gg gstdroid version)
+[ ${#steps[@]} -eq 0 ] && steps=(tools targets droid-hal configs mw sensors bluetooth callaudio usbmoded nfc netd gg gstdroid geckocam version)
 
 run_step() {
     case "$1" in
