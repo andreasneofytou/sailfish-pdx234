@@ -5,9 +5,10 @@
 #        ./install.sh --dry-run   check the files and print the commands, without using a phone
 #
 # Needs: an unlocked bootloader, LineageOS installed (its recovery provides fastbootd and its
-# firmware has to be in both slots), and `fastboot` from Android's platform-tools.
+# firmware has to be in both slots), `fastboot` from Android's platform-tools, and `zstd` to
+# unpack a downloaded release (about 10 GB of free space).
 # Connect the phone straight to the computer, not through a hub, and put it in fastboot mode:
-# switched off, hold Volume Up while plugging in the cable (blue light).
+# switched off, hold Volume Up while plugging in the cable.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 
@@ -40,6 +41,24 @@ interrupted() {
     echo "erase the data partition. Put the phone in fastboot mode and run this script again. If" >&2
     echo "nothing was flashed yet, 'fastboot set_active b' goes back to what was in slot B." >&2
 }
+
+# A downloaded release has the images compressed (NAME.img.zst). Unpack them first.
+if ls -- *.img.zst >/dev/null 2>&1; then
+    if [ -f SHA256SUMS.download ]; then
+        echo "Checking the downloaded files"
+        sha256sum --quiet -c SHA256SUMS.download || die "some downloaded files are damaged, download them again"
+    fi
+    command -v zstd >/dev/null || die "zstd is not installed (it unpacks the images)"
+    free_kb=$(df -Pk . | awk 'NR==2 {print $4}')
+    [ "$free_kb" -gt $((10 * 1024 * 1024)) ] || die "unpacking needs about 10 GB of free space in this folder"
+    for z in *.img.zst; do
+        img=${z%.zst}
+        [ -f "$img" ] && continue
+        echo "Unpacking $z"
+        zstd -q -d --long=27 -o "$img.part" -- "$z"
+        mv -- "$img.part" "$img"
+    done
+fi
 
 echo "Checking the files"
 sha256sum --quiet -c SHA256SUMS || die "some files are damaged, copy them again"
