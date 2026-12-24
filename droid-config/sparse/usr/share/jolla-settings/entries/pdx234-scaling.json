@@ -1,0 +1,14 @@
+{
+    "entries": [
+        {
+            "path": "system_settings/look_and_feel/pdx234_scaling",
+            "title": "Display scaling",
+            "type": "page",
+            "icon": "image://theme/icon-m-display",
+            "order": 210,
+            "params": {
+                "source": "/usr/share/jolla-settings/pages/pdx234-scaling/ScalingPage.qml"
+            }
+        }
+    ]
+}

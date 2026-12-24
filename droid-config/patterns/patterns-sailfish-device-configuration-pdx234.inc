@@ -13,6 +13,16 @@ Requires: patterns-sailfish-cellular-apps
 Requires: patterns-sailfish-device-tools
 
 Requires: sailfish-content-graphics-z%{icon_res}
+# Settings > Look and feel > Display scaling offers 1.5 to 2.5; each needs its icon set
+# (2.25 uses the 2.5 one).
+Requires: sailfish-content-graphics-default-z1.5
+Requires: sailfish-content-graphics-closed-z1.5
+Requires: sailfish-content-graphics-default-z1.75
+Requires: sailfish-content-graphics-closed-z1.75
+Requires: sailfish-content-graphics-default-z2.0
+Requires: sailfish-content-graphics-closed-z2.0
+Requires: sailfish-content-graphics-default-z2.5
+Requires: sailfish-content-graphics-closed-z2.5
 
 # For multi-SIM devices
 #Requires: jolla-settings-networking-multisim
