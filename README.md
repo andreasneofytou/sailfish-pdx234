@@ -5,7 +5,7 @@ Sony platform "Yodo"), following the [HADK](https://hadk.sailfishos.org/).
 
 > **Work in progress.** Installing it erases the phone, and it comes with no guarantees. To install
 > it, follow **[docs/INSTALL.md](docs/INSTALL.md)**. Using an AI agent to help? Give it
-> **[AGENTS.md](AGENTS.md)** first. Each release's notes say how far it has been tested.
+> **[AGENTS.md](AGENTS.md)** first. Each release's notes say how far it has been tested. What changed between releases: [CHANGELOG.md](CHANGELOG.md).
 
 ## Hardware status (2026-12-20)
 
