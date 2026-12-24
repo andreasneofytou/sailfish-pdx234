@@ -19,7 +19,7 @@ Checked on the test phone against every component the Xperia 1 V has.
 |---|---|
 | Boot (slot B), USB networking, telnet debug shell | boots on its own, no computer needed |
 | Android's init and vendor services, without SELinux | |
-| Display, GPU, touch screen | lock screen, home screen, first-time setup |
+| Display, GPU, touch screen | lock screen, home screen, first-time setup. Interface scale 2.0 by default (the panel is 4K but the interface renders at 1096x2560); Settings > Look and feel > Display scaling changes it from 1.5 to 2.5 (2026-12-24) |
 | Power and volume buttons | |
 | Wi-Fi | connects automatically after boot |
 | Loudspeaker | music plays; the amplifiers' speaker protection uses the factory calibration from Sony's trim area (2026-12-19) |

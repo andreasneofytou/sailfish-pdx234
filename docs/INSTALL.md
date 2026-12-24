@@ -110,6 +110,8 @@ After setup, things to know:
 - Mobile network: it takes about 90 seconds after start-up before the phone registers. The eSIM
   slot is switched off.
 - USB file transfer: choose it in Settings > Connectivity > USB while the phone is unlocked.
+- Size of the interface: Settings > Look and feel > Display scaling. Pick a size and restart the
+  home screen from that page; the phone locks while it restarts.
 - Wi-Fi, Bluetooth and NFC: switched on in Settings, as usual.
 
 ## Never start slot A again
